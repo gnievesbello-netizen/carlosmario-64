@@ -8,7 +8,9 @@ const BRAKE = 95;
 const OFFROAD_MAX = MAX_SPEED * 0.45;
 const OFFROAD_DECEL = 70;
 const STEER = 16;            // desplazamiento lateral por seg a velocidad máxima
-const CENTRIFUGAL = 28;      // deriva muy leve hacia afuera (no "guía" el carro; el volante manda)
+const CENTRIFUGAL = 28;
+const TURN_RATE = 2.3;         // rad/seg que gira el carro con el volante a fondo
+const SELF_ALIGN = 0.5;        // enderezado suave al soltar (0 = nada)      // deriva muy leve hacia afuera (no "guía" el carro; el volante manda)
 const COIN_MAX = 10;          // máximo de monedas que se pueden cargar
 const COIN_BONUS = 0.008;     // +0,8 % de velocidad máxima por moneda (hasta +8 %)
 const COIN_LOSS = 3;          // monedas que se pierden con cada golpe
@@ -3803,6 +3805,7 @@ class Race {
     P.speed *= 0.3;
     P.shake = Math.max(P.shake, 0.35);
     P.playerSpin = Math.max(P.playerSpin || 0, spinDur);
+    P.ang = (P.ang || 0) * 0.3;
     this._loseCoins(P, COIN_LOSS);
     if (window.playBump) window.playBump();
     // ONLINE: avisa YA al invitado golpeado para que SU predicción aplique el
@@ -3983,6 +3986,7 @@ class Race {
   // rivals), así que cualquier jugador que caiga oye la voz (P1 y P2).
   _startReten(P) {
     P.reten = { t: 0, dur: 3.2 };
+    P.ang = 0;
     P.speed = 0;
     P.boost = 0; P.star = 0;
     if (P.hud && P.hud.reten) P.hud.reten.classList.add("show");
@@ -4605,6 +4609,8 @@ class Race {
     P.speed += (MAX_SPEED * 0.72 - P.speed) * Math.min(1, dt * 0.8);
     P.lateral += (0 - P.lateral) * Math.min(1, dt * 1.5);
     P.heading += (0 - P.heading) * Math.min(1, dt * 6);
+    P.ang = (P.ang || 0) * (1 - Math.min(1, dt * 3));
+    P.steerYaw = -(P.ang || 0);
     P.u += (P.speed * dt) / TRACK_LENGTH;
     if (P.u >= 1) P.u -= 1;
   }
@@ -4875,18 +4881,32 @@ class Race {
       latInput = P.drift.dir * 0.75 + steerInput * 0.45;
       P.drift.t += dt * (steerInput === P.drift.dir ? 1.5 : 0.9);
     }
-    if (didi) {
-      // piloto automático: el hipopótamo va solito por el centro de la pista
-      P.lateral += (0 - P.lateral) * Math.min(1, dt * 2.5);
-      latInput = 0; steerInput = 0;
-    } else P.lateral += latInput * STEER * S.handling * speedPct * dt;
-
-    // fuerza centrífuga hacia afuera en las curvas (suave y escalada por dt,
-    // para que el volante siempre domine y no te empuje a un lado solo)
+    // ===== MANEJO LIBRE: el carro va hacia donde APUNTA =====
+    // P.ang = hacia dónde apunta el carro respecto a la pista (+ = derecha).
+    // El volante gira el carro; si la pista curva y no giras, la pista "se te va"
+    // y terminas contra el muro. Sin imán que te lleve por el centro.
     const f0 = trackFrame(P.u);
     const f1 = trackFrame(P.u + CURVE_PROBE / TRACK_LENGTH);   // misma distancia en cualquier pista
     const curveAmt = f1.tangent.clone().sub(f0.tangent).dot(f0.normal);
-    if (!didi) P.lateral += curveAmt * CENTRIFUGAL * speedPct * dt * (drifting ? 0.5 : 1);
+    if (P.ang == null) P.ang = 0;
+    if (didi) {
+      // piloto automático: el hipopótamo va solito por el centro de la pista
+      P.lateral += (0 - P.lateral) * Math.min(1, dt * 2.5);
+      P.ang += (0 - P.ang) * Math.min(1, dt * 4);
+      latInput = 0; steerInput = 0;
+    } else {
+      const grip = Math.min(1, 0.15 + speedPct * 1.4);          // parado casi no gira
+      let turn = latInput * TURN_RATE * S.handling * grip;
+      if (drifting) turn = (P.drift.dir * 1.15 + steerInput * 0.9) * TURN_RATE * 0.8 * grip;
+      P.ang += turn * dt;
+      // la pista curva: lo que avanzas sin girar te deja apuntando hacia afuera
+      P.ang -= (curveAmt / CURVE_PROBE) * P.speed * Math.cos(P.ang) * dt;
+      // auto-alineado MUY suave solo si sueltas el volante (no te mete en la curva)
+      if (steerInput === 0 && !drifting) P.ang -= P.ang * Math.min(1, dt * SELF_ALIGN);
+      P.ang = Math.max(-1.1, Math.min(1.1, P.ang));
+      P.lateral += Math.sin(P.ang) * P.speed * dt;
+      if (drifting) P.lateral += P.drift.dir * -0.12 * P.speed * dt * 0.35;   // el derrape patina un poquito hacia afuera
+    }
 
     // REBOTE contra el muro (velocidad lateral que se apaga sola)
     if (P.wallKick) {
@@ -4911,12 +4931,14 @@ class Race {
         const hard = P.star > 0 ? 0.85 : 0.55 + 0.15 * Math.max(0, Math.min(1, (S.weight || 1) - 0.7));  // los pesados pierden menos
         P.speed *= hard;
         P.wallKick = -side * (14 + 14 * speedPct);   // rebote hacia adentro
+        P.ang = -side * Math.abs(P.ang || 0) * 0.35;   // sale apuntando de vuelta a la pista
         P.wallCd = 0.6;
         P.shake = Math.max(P.shake, 0.22);
         P.drift = null;                              // el choque corta el derrape (sin turbo)
         if (window.playBump) window.playBump();
       } else if (P.speed > MAX_SPEED * 0.3) {
         P.speed -= BRAKE * 0.5 * dt;                // raspando la valla
+        if ((P.ang || 0) * side > 0) P.ang *= 0.85;   // la valla endereza el carro
         P.shake = Math.max(P.shake, 0.06);
       }
     }
@@ -4927,8 +4949,8 @@ class Race {
 
     // GIRO VISUAL (yaw): el kart se angula al volante, como un carro de verdad
     const targetYaw = drifting
-      ? -P.drift.dir * 0.85 - steerInput * 0.15            // de lado, como en un derrape
-      : -steerInput * 0.58 * (0.35 + 0.65 * speedPct);
+      ? -P.drift.dir * 0.6 - (P.ang || 0) - steerInput * 0.1      // de lado, como en un derrape
+      : -(P.ang || 0) - steerInput * 0.12 * speedPct;              // apunta hacia donde va
     P.steerYaw = (P.steerYaw || 0) + (targetYaw - (P.steerYaw || 0)) * Math.min(1, dt * 8);
     // ruedas delanteras giran con el volante
     P.wheelSteer = (P.wheelSteer || 0) + (-steerInput * 0.55 - (P.wheelSteer || 0)) * Math.min(1, dt * 12);
@@ -4961,7 +4983,7 @@ class Race {
     }
     P._lastU = P.u;
 
-    P.u += (P.speed * dt) / TRACK_LENGTH;
+    P.u += (P.speed * Math.cos(P.ang || 0) * dt) / TRACK_LENGTH;
     if (P.u >= 1) {
       P.u -= 1;
       // El invitado prediciendo su kart NO cuenta vueltas ni cruza meta: eso lo
@@ -5297,16 +5319,11 @@ class Race {
     const px = P.kart.group.position.x;
     const py = P.kart.group.position.y;
     const pz = P.kart.group.position.z;
-    const targetPos = new THREE.Vector3(
-      px - f.tangent.x * back,
-      py + height,
-      pz - f.tangent.z * back
-    );
-    const targetLook = new THREE.Vector3(
-      px + f.tangent.x * look,
-      py + 2.2,
-      pz + f.tangent.z * look
-    );
+    // la cámara mira hacia donde apunta el carro (no pegada a la pista)
+    const yaw = Math.atan2(f.tangent.x, f.tangent.z) - (P.ang || 0) * 0.75;
+    const tx = Math.sin(yaw), tz = Math.cos(yaw);
+    const targetPos = new THREE.Vector3(px - tx * back, py + height, pz - tz * back);
+    const targetLook = new THREE.Vector3(px + tx * look, py + 2.2, pz + tz * look);
     P.camPos.lerp(targetPos, lerp);
     P.camLook.lerp(targetLook, lerp);
     P.camera.position.copy(P.camPos);
