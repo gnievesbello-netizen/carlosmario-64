@@ -223,7 +223,7 @@ function stopMusic() {
 const championSong = new Audio("sonidos/solo_tu.mp3?v=1");
 championSong.preload = "auto";
 championSong.loop = true;
-championSong.volume = 0.75;
+championSong.volume = 0.55;
 regAudio(championSong, "music");
 function startChampionSong() {
   if (userPausedMusic) return;           // si apagó la música, respétalo
@@ -759,6 +759,7 @@ function showScreen(name) {
   Object.values(screens).forEach((s) => s.classList.remove("active"));
   screens[name].classList.add("active");
   state = name;
+  if (name === "title") setTimeout(() => placeTitleEgg(), 0);
   // la pausa solo existe dentro de una carrera fuera de línea (startRace la muestra)
   hidePauseUI();
   // al salir de la selección, corta la voz del personaje
@@ -819,11 +820,12 @@ CHARACTERS.forEach((c, i) => {
     <img class="char-photo" src="${c.photo}" alt="${c.name}" />
     <div class="char-name">${c.name}</div>
   `;
+  // Un toque elige; tocar otra vez el mismo personaje lo confirma (sirve en celular y PC).
   box.addEventListener("click", () => {
+    if (charIndex === i) { confirmCharacter(); return; }
     charIndex = i;
     renderCharSelect();
   });
-  box.addEventListener("dblclick", () => confirmCharacter());
   charGrid.appendChild(box);
 });
 
@@ -865,6 +867,7 @@ function renderCharSelect() {
   const boxes = charGrid.querySelectorAll(".char-box");
   boxes.forEach((box, i) => {
     box.classList.toggle("selected", i === charIndex);
+    if (i === charIndex && state === "select") box.scrollIntoView({ block: "nearest" });
     // marca el personaje ya tomado por el otro jugador (J1) y los badges
     const takenByP1 = playerPicks[0] === i;
     const takenByP2 = playerPicks[1] === i;
@@ -1023,7 +1026,10 @@ function cycleSkin() {
 function renderKartSelect() {
   const ch = selectedCharacters[selectingPlayer];
   const k = KARTS[kartIndex];
-  document.querySelectorAll("#kart-grid .kart-box").forEach((b, i) => b.classList.toggle("selected", i === kartIndex));
+  document.querySelectorAll("#kart-grid .kart-box").forEach((b, i) => {
+    b.classList.toggle("selected", i === kartIndex);
+    if (i === kartIndex && state === "kartselect") b.scrollIntoView({ block: "nearest" });
+  });
   document.getElementById("kart-name").textContent = k.name;
   // estadísticas con este carro
   const el = document.getElementById("kart-stats");
@@ -1073,9 +1079,9 @@ function confirmKart() {
 document.querySelectorAll("#screen-mapselect .cup-box").forEach((box, i) => {
   box.addEventListener("click", () => {
     if (CUPS[i].locked) return;
+    if (cupIndex === i) { confirmCup(); return; }   // segundo toque = correr
     cupIndex = i; renderMapSelect();
   });
-  box.addEventListener("dblclick", () => { if (!CUPS[i].locked) confirmCup(); });
 });
 
 function renderMapSelect() {
@@ -1588,6 +1594,52 @@ window.addEventListener("keydown", (e) => {
       break;
   }
 });
+
+// ---------- TOCAR LA PANTALLA PARA SEGUIR (celular y mouse) ----------
+// En la portada, la intro del mundo, la clasificación, el campeón y al terminar la
+// carrera, un toque en cualquier parte equivale a ENTER.
+function tapAdvances() {
+  if (window.OnlineRace && (window.OnlineRace.active || window.OnlineRace.inGp)) return false;
+  if (settingsOpen()) return false;
+  if (state === "title" || state === "worldintro" || state === "standings" || state === "champion") return true;
+  return state === "race" && currentRace && currentRace.finished && !isPaused();
+}
+document.addEventListener("click", (e) => {
+  if (!e.isTrusted || !tapAdvances()) return;
+  if (e.target.closest && e.target.closest("button, a, input, #touch-pad, #remote-panel, #settings-panel, #title-egg")) return;
+  window.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter", key: "Enter", bubbles: true }));
+});
+
+// ---------- EASTER EGG: el 64 de la portada se vuelve 67 ----------
+const titleEgg = document.getElementById("title-egg");
+const titleBg = document.querySelector("#screen-title .title-bg");
+// La portada usa object-fit: cover, así que calculamos dónde quedó el "64" en pantalla.
+const EGG_BOX = { x0: 0.355, x1: 0.565, y0: 0.245, y1: 0.49 };   // fracción de la imagen
+function placeTitleEgg() {
+  if (!titleEgg || !titleBg || !titleBg.naturalWidth) return;
+  const W = titleBg.clientWidth, H = titleBg.clientHeight;
+  const sc = Math.max(W / titleBg.naturalWidth, H / titleBg.naturalHeight);
+  const iw = titleBg.naturalWidth * sc, ih = titleBg.naturalHeight * sc;
+  const ox = (W - iw) / 2, oy = (H - ih) / 2;
+  titleEgg.style.left = (ox + EGG_BOX.x0 * iw) + "px";
+  titleEgg.style.top = (oy + EGG_BOX.y0 * ih) + "px";
+  titleEgg.style.width = ((EGG_BOX.x1 - EGG_BOX.x0) * iw) + "px";
+  titleEgg.style.height = ((EGG_BOX.y1 - EGG_BOX.y0) * ih) + "px";
+  titleEgg.style.fontSize = ((EGG_BOX.y1 - EGG_BOX.y0) * ih * 0.95) + "px";
+}
+if (titleEgg && titleBg) {
+  if (titleBg.complete) placeTitleEgg(); else titleBg.addEventListener("load", placeTitleEgg);
+  window.addEventListener("resize", placeTitleEgg);
+  window.addEventListener("orientationchange", () => setTimeout(placeTitleEgg, 300));
+  titleEgg.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const on = !titleEgg.classList.contains("is67");
+    titleEgg.classList.remove("pop"); void titleEgg.offsetWidth;
+    titleEgg.classList.toggle("is67", on);
+    titleEgg.classList.add("pop");
+    try { if (on) playDonRamon(); } catch (_) {}
+  });
+}
 
 // Inicializa
 renderModeSelect();

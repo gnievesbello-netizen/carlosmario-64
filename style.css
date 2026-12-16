@@ -1315,3 +1315,97 @@ body {
 .champ-left .champ-points { font-size: clamp(14px, 1.4vw, 24px); }
 .champ-left .champ-prize { font-size: clamp(11px, 1.2vw, 18px); }
 #screen-champion, #screen-standings { padding-bottom: 60px; }
+
+/* ===== Easter egg: tocar el 64 de la portada lo vuelve 67 ===== */
+.title-egg {
+  position: absolute; z-index: 3; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.title-egg .egg67 {
+  position: relative; display: none;
+  font-family: "Arial Black", Impact, "Helvetica Neue", sans-serif; font-weight: 900;
+  font-style: italic; line-height: 1; letter-spacing: -0.04em;
+  color: #e8141b;
+  background: linear-gradient(180deg, #ff6a5c 0%, #e8141b 45%, #a30008 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.025em #5a0004;
+  filter: drop-shadow(0.04em 0.05em 0 #7a0006) drop-shadow(0.03em 0.04em 0 #3d0003) drop-shadow(0 0 0.06em rgba(255,255,255,.9));
+  transform: rotate(-6deg);
+}
+.title-egg.is67::before {          /* estallido amarillo que tapa el 64 */
+  content: ""; position: absolute; inset: -14% -12%;
+  background: radial-gradient(circle, #fff7a8 0%, #ffd400 45%, #ff9500 100%);
+  clip-path: polygon(50% 0%, 61% 24%, 85% 8%, 77% 35%, 100% 38%, 80% 55%, 98% 76%, 71% 72%, 68% 100%, 50% 80%, 32% 100%, 29% 72%, 2% 76%, 20% 55%, 0% 38%, 23% 35%, 15% 8%, 39% 24%);
+}
+.title-egg.is67 .egg67 { display: block; }
+.title-egg.pop { animation: egg-pop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes egg-pop { 0% { transform: scale(.4) rotate(-20deg); } 100% { transform: scale(1) rotate(0); } }
+
+/* ===== CELULAR: que los botones táctiles no tapen el HUD ===== */
+.is-touch .press-start { font-size: max(1vw, 13px); }
+.is-touch .hud-view .hud-minimap { right: calc(150px + 4vmin); bottom: 8px; width: 120px; height: 120px; opacity: .8; }
+.is-touch .hud-view .hud-place { left: calc(140px + 6vmin); bottom: 8px; font-size: max(5vw, 34px); }
+.is-touch .hud-view .hud-coins { left: calc(140px + 6vmin); bottom: calc(max(5vw, 34px) + 18px); }
+.is-touch .hud-view .hud-positions { transform: scale(.72); transform-origin: top left; gap: 4px; }
+.is-touch .hud-view .hud-item { min-width: 56px; height: 56px; }
+.is-touch .hud-view .hud-lap { font-size: max(2.4vw, 15px); }
+.is-touch .hud-view .hud-time { font-size: max(2.2vw, 14px); }
+@media (orientation: portrait) {
+  .is-touch .hud-view .hud-lap { top: 84px; }
+  .is-touch .hud-view .hud-time { top: 84px; right: 12px; }
+  .is-touch .hud-view .hud-minimap { right: 8px; bottom: 210px; width: 110px; height: 110px; }
+  .is-touch .hud-view .hud-place { left: 12px; bottom: 190px; }
+  .is-touch .hud-view .hud-coins { left: 12px; bottom: calc(190px + max(5vw, 34px) + 10px); }
+}
+/* pausa en celular acostado: más compacta para que quepa */
+@media (max-height: 520px) {
+  .pause-box { gap: 6px; padding: 10px 22px; }
+  .pause-title { font-size: 24px; letter-spacing: 4px; }
+  .pause-opt { padding: 7px 14px; font-size: 15px; }
+  .pause-hint { display: none; }
+}
+/* mapas en celular acostado: las tres pistas en fila */
+@media (max-height: 520px) {
+  .map-previews { flex-direction: row !important; gap: 8px; }
+}
+/* Pantallas que no caben (celular): que se pueda bajar Y subir sin que se corte arriba */
+@media (max-height: 600px), (orientation: portrait) {
+  .screen:not(#screen-race):not(#screen-title) { justify-content: flex-start; }
+  .screen:not(#screen-race):not(#screen-title) > :first-child { margin-top: auto; }
+  .screen:not(#screen-race):not(#screen-title) > :last-child { margin-bottom: auto; }
+}
+/* En carrera con el celular parado: sugerir girarlo */
+.is-touch #screen-race::after { display: none; }
+@media (orientation: portrait) {
+  .is-touch #screen-race.active::after {
+    content: "📱↻  Gira el celular para ver mejor la pista";
+    display: block; position: absolute; left: 50%; top: 45%; transform: translateX(-50%);
+    background: rgba(0,0,0,.7); color: #ffe600; font-weight: 900; font-size: 15px;
+    padding: 10px 16px; border-radius: 12px; white-space: nowrap; pointer-events: none; z-index: 40;
+    animation: rotHint 6s forwards;
+  }
+}
+@keyframes rotHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+/* celular ACOSTADO: ficha a la izquierda y rejilla compacta a la derecha (sin bajar tanto) */
+@media (max-height: 520px) and (orientation: landscape) {
+  #screen-select, #screen-kartselect { padding: 6px 0; }
+  #screen-select .retro-title, #screen-kartselect .retro-title { font-size: 18px; padding: 2px 16px; margin-bottom: 4px; }
+  .pick-layout { flex-direction: row; align-items: flex-start; width: calc(100vw - 150px); margin-left: -40px; max-height: none; gap: 8px; }
+  .profile-card { flex: 0 0 28vw; width: auto; flex-direction: column; flex-wrap: nowrap; padding: 6px; gap: 4px; }
+  .profile-photo { width: 22vh; height: 22vh; }
+  .profile-name { font-size: 16px; }
+  .profile-sub, .big-stats, .skin-bar, .skin-chip { font-size: 10px; }
+  .big-stats { width: 100%; }
+  .big-stats .bar i { height: 7px; min-height: 7px; }
+  #screen-select .char-grid { max-width: none; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  #screen-select .char-name { font-size: 8px; min-height: 2.2em; padding: 2px 1px; }
+  .kart-card { flex: 0 0 30vw; width: auto; }
+  .kart-card #kart-preview { width: 100%; }
+  .kart-card .profile-name { font-size: 14px; }
+  .profile-mini { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+  #screen-kartselect .kart-grid { max-width: none; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  #screen-kartselect .kart-box .kart-label { font-size: 8px; }
+  #screen-kartselect .kart-box .kart-own { font-size: 7px; }
+  #screen-select .hint, #screen-kartselect .hint { display: none; }
+}

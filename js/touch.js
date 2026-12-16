@@ -22,6 +22,7 @@
     "ontouchstart" in window ||
     (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
   if (!isTouch) return;
+  document.documentElement.classList.add("is-touch");
 
   // ---- Bloquear el ZOOM del celular (Safari iOS ignora user-scalable=no) ----
   // Pellizco con dos dedos:

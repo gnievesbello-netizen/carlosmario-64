@@ -4888,11 +4888,37 @@ class Race {
     const curveAmt = f1.tangent.clone().sub(f0.tangent).dot(f0.normal);
     if (!didi) P.lateral += curveAmt * CENTRIFUGAL * speedPct * dt * (drifting ? 0.5 : 1);
 
-    // MURO SÓLIDO: el kart no se pasa de la pista; roza y frena contra la valla
+    // REBOTE contra el muro (velocidad lateral que se apaga sola)
+    if (P.wallKick) {
+      P.lateral += P.wallKick * dt;
+      P.wallKick *= Math.max(0, 1 - dt * 4);
+      if (Math.abs(P.wallKick) < 0.3) P.wallKick = 0;
+    }
+    if (P.wallCd > 0) P.wallCd -= dt;
+    // FUERA DEL ASFALTO (el borde de la pista): frena como pasto
+    if (!didi && !P.air && Math.abs(P.lateral) > ROAD_HALF - 0.3 && P.star <= 0) {
+      const cap = MAX_SPEED * 0.62 * S.speed;
+      if (P.speed > cap) P.speed = Math.max(cap, P.speed - BRAKE * 0.9 * dt);
+      P.shake = Math.max(P.shake, 0.025);
+    }
+    // MURO SÓLIDO: chocar de frente frena en seco y rebota hacia la pista;
+    // ir raspando la valla va frenando.
     const LIMIT = ROAD_HALF + 1.5;
     if (P.lateral > LIMIT || P.lateral < -LIMIT) {
-      P.lateral = Math.max(-LIMIT, Math.min(LIMIT, P.lateral));
-      if (P.speed > MAX_SPEED * 0.35) { P.speed *= 0.97; P.shake = Math.max(P.shake, 0.06); }
+      const side = P.lateral > 0 ? 1 : -1;
+      P.lateral = side * LIMIT;
+      if (P.speed > MAX_SPEED * 0.3 && !(P.wallCd > 0) && !didi) {
+        const hard = P.star > 0 ? 0.85 : 0.55 + 0.15 * Math.max(0, Math.min(1, (S.weight || 1) - 0.7));  // los pesados pierden menos
+        P.speed *= hard;
+        P.wallKick = -side * (14 + 14 * speedPct);   // rebote hacia adentro
+        P.wallCd = 0.6;
+        P.shake = Math.max(P.shake, 0.22);
+        P.drift = null;                              // el choque corta el derrape (sin turbo)
+        if (window.playBump) window.playBump();
+      } else if (P.speed > MAX_SPEED * 0.3) {
+        P.speed -= BRAKE * 0.5 * dt;                // raspando la valla
+        P.shake = Math.max(P.shake, 0.06);
+      }
     }
     // inclinación del cuerpo (lean) hacia la curva, más marcada.
     // Nota: signo invertido para que el banqueo y el ángulo coincidan con el
@@ -4921,9 +4947,13 @@ class Race {
       const nextU = P.u + (P.speed * dt) / TRACK_LENGTH;
       for (const ru of ramps) {
         if (this._crossedU(prevU, nextU, ru) && P.speed > MAX_SPEED * 0.3) {
-          // SOLO un saltito: parábola corta, sin turbo ni aceleración extra
-          const vy = 12, g = 42;                    // salto pequeño y visible (~1.7 de alto)
+          // SALTO + TURBO: la rampa lanza el carro y le da un impulso
+          const vy = 14, g = 40;                    // salto un poco más alto (~2.4)
           P.air = { t: 0, dur: (2 * vy) / g, vy, g };
+          P.boost = Math.max(P.boost, 1.3);
+          P.speed = Math.max(P.speed, MAX_SPEED * 1.1);
+          if (!this.net || P === this.players[this.net.localIndex]) this._setMessage("🚀 ¡TURBO!", P);
+          setTimeout(() => { if (P.hud && P.hud.message && P.hud.message.textContent === "🚀 ¡TURBO!") this._setMessage("", P); }, 700);
           if (window.playPowerUse) window.playPowerUse();
           break;
         }
@@ -5013,7 +5043,8 @@ class Race {
         const nextU = r.u + (r.speed * dt) / TRACK_LENGTH;
         for (const ru of ramps) {
           if (this._crossedU(r._lastU ?? r.u, nextU, ru) && r.speed > MAX_SPEED * 0.3) {
-            r.air = { t: 0, dur: (2 * 10) / 44, vy: 10, g: 44 };
+            r.air = { t: 0, dur: (2 * 12) / 42, vy: 12, g: 42 };
+            r.boost = Math.max(r.boost || 0, 1.3);    // los bots también ganan turbo
             break;
           }
         }
