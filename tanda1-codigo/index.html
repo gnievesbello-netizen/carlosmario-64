@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Carlos Mario 64</title>
+<!-- Google Tag Manager / Analytics -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MSS24MQ6"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+<link rel="stylesheet" href="style.css?v=74" />
+</head>
+<body>
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MSS24MQ6"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
+
+  <div id="app">
+
+    <!-- TITLE SCREEN -->
+    <section id="screen-title" class="screen active">
+      <img class="title-bg" src="assets/ui/portada.jpeg" alt="Carlos Mario 64" />
+      <div class="title-overlay">
+        <div class="press-start">ENTER</div>
+      </div>
+    </section>
+
+    <!-- MODE SELECT SCREEN -->
+    <section id="screen-mode" class="screen">
+      <h1 class="retro-title"><span class="title-text">MODE SELECT</span></h1>
+      <div class="mode-grid">
+        <div class="mode-box" data-mode="1">
+          <div class="mode-icon">1</div>
+          <div class="mode-label">1 JUGADOR</div>
+        </div>
+        <div class="mode-box" data-mode="2">
+          <div class="mode-icon">2</div>
+          <div class="mode-label">2 JUGADORES</div>
+          <div class="mode-soon">PANTALLA DIVIDIDA</div>
+        </div>
+        <div class="mode-box" data-mode="online">
+          <div class="mode-icon">🌐</div>
+          <div class="mode-label">ONLINE</div>
+          <div class="mode-soon">CON AMIGOS · HASTA 4</div>
+        </div>
+      </div>
+      <div class="hint">↑ ↓ ← → para moverte · ENTER para elegir · ESC para volver</div>
+    </section>
+
+    <!-- ONLINE: crear o unirse a una sala -->
+    <section id="screen-online" class="screen">
+      <h1 class="retro-title"><span class="title-text">ONLINE</span></h1>
+      <div class="online-home">
+        <button type="button" id="online-create" class="online-btn big">🏁 CREAR PARTIDA</button>
+        <div class="online-or">— o únete a la de un amigo —</div>
+        <div class="online-join-row">
+          <input id="online-code" class="online-code-input" inputmode="latin" autocomplete="off"
+                 maxlength="4" placeholder="CÓDIGO" />
+          <button type="button" id="online-join" class="online-btn">ENTRAR</button>
+        </div>
+        <div id="online-error" class="online-error"></div>
+      </div>
+      <div class="hint">Comparte el enlace por WhatsApp y jueguen juntos · ESC para volver</div>
+    </section>
+
+    <!-- ONLINE: sala de espera (lobby) -->
+    <section id="screen-lobby" class="screen">
+      <h1 class="retro-title"><span class="title-text">SALA DE ESPERA</span></h1>
+      <div class="lobby-code-bar">
+        <span class="lobby-code-label">CÓDIGO</span>
+        <span id="lobby-code" class="lobby-code">—</span>
+        <button type="button" id="lobby-share" class="online-btn small">📤 COMPARTIR LINK</button>
+      </div>
+      <div id="lobby-players" class="lobby-players"></div>
+      <div class="lobby-pick">
+        <div class="lobby-pick-title">TU PERSONAJE</div>
+        <div id="lobby-char-grid" class="lobby-char-grid"></div>
+      </div>
+      <div class="lobby-actions">
+        <button type="button" id="lobby-start" class="online-btn big">¡EMPEZAR!</button>
+        <div id="lobby-wait" class="lobby-wait">Esperando a que el anfitrión arranque…</div>
+      </div>
+      <div class="hint">ESC para salir de la sala</div>
+    </section>
+
+    <!-- CHARACTER SELECT SCREEN -->
+    <section id="screen-select" class="screen">
+      <h1 class="retro-title player-select-title"><span class="title-text">PLAYER SELECT</span></h1>
+      <div class="pick-layout">
+        <div class="profile-card">
+          <div id="selected-face" class="profile-photo"></div>
+          <div id="selected-name" class="profile-name">—</div>
+          <div id="selected-kart" class="profile-sub"></div>
+          <div id="selected-stats" class="selected-stats big-stats"></div>
+        </div>
+        <div id="char-grid" class="char-grid"></div>
+      </div>
+      <div class="hint">↑ ↓ ← → para moverte · ENTER para confirmar · ESC para volver</div>
+    </section>
+
+    <!-- MAP SELECT (selección de copa / mapa) -->
+    <!-- KART SELECT SCREEN (después del personaje) -->
+    <section id="screen-kartselect" class="screen">
+      <h1 class="retro-title kart-select-title"><span class="title-text">ELIGE TU CARRO</span></h1>
+      <div class="pick-layout">
+        <div class="profile-card kart-card">
+          <canvas id="kart-preview" width="640" height="400"></canvas>
+          <div class="kart-head">
+            <div id="kart-face" class="profile-mini"></div>
+            <div id="kart-name" class="profile-name">—</div>
+          </div>
+          <div id="kart-stats" class="selected-stats big-stats"></div>
+          <div id="skin-bar" class="skin-bar" style="display:none"></div>
+        </div>
+        <div id="kart-grid" class="kart-grid"></div>
+      </div>
+      <div class="hint">← → ↑ ↓ para elegir · ENTER para confirmar · ESC para volver</div>
+    </section>
+
+    <section id="screen-mapselect" class="screen">
+      <h1 class="retro-title map-select-title"><span class="title-text">MAP SELECT</span></h1>
+      <div class="cup-row">
+        <div class="cup-box" data-cup="0">
+          <div class="cup-icon">🍄</div>
+          <div class="cup-name">COLOMBIA CITY</div>
+        </div>
+        <div class="cup-box" data-cup="1">
+          <div class="cup-icon">⛰️</div>
+          <div class="cup-name">COPA PARCERA</div>
+        </div>
+        <div class="cup-box locked" data-cup="2">
+          <div class="cup-icon">⭐</div>
+          <div class="cup-name">PRÓXIMAMENTE</div>
+        </div>
+        <div class="cup-box locked" data-cup="3">
+          <div class="cup-icon">💠</div>
+          <div class="cup-name">PRÓXIMAMENTE</div>
+        </div>
+      </div>
+      <div id="difficulty-picker" class="difficulty-picker">
+        <button type="button" class="diff-arrow" data-dir="-1" aria-label="Más fácil">◀</button>
+        <div class="map-cc"><span id="diff-cc">100cc</span> <span id="diff-name" class="diff-name">NORMAL</span></div>
+        <button type="button" class="diff-arrow" data-dir="1" aria-label="Más difícil">▶</button>
+      </div>
+      <div class="mapselect-body">
+        <div class="map-preview">
+          <div id="map-previews" class="map-previews"></div>
+        </div>
+      </div>
+      <div class="hint">← → copa · ↑ ↓ dificultad · ENTER para correr · ESC para volver</div>
+    </section>
+
+    <!-- WORLD INTRO -->
+    <section id="screen-worldintro" class="screen">
+      <div id="worldintro-progress" class="world-progress">MUNDO 1 DE 3</div>
+      <h1 class="retro-title"><span class="title-text" id="worldintro-title">MUNDO 1</span></h1>
+      <h2 class="world-name" id="worldintro-name">CIRCUITO CARLOS MARIO</h2>
+      <div id="worldintro-face" class="selected-face big"></div>
+      <div class="hint">Cargando carrera… pulsa ENTER</div>
+    </section>
+
+    <!-- STANDINGS (acumulado del Grand Prix entre mundos) -->
+    <section id="screen-standings" class="screen">
+      <div id="standings-head" class="standings-head">CLASIFICACIÓN · MUNDO 1 DE 3</div>
+      <div id="standings-list" class="standings-list"></div>
+      <div id="standings-hint" class="hint">ENTER para el siguiente mundo</div>
+    </section>
+
+    <!-- CHAMPION (campeón del Grand Prix) -->
+    <section id="screen-champion" class="screen">
+      <div class="champ-trophy">🏆</div>
+      <div class="champ-label">¡CAMPEÓN DEL GRAN PREMIO!</div>
+      <div id="champ-name" class="champ-name">—</div>
+      <div id="champ-points" class="champ-points"></div>
+
+      <!-- PODIO TOP 3 (estilo Mario Kart) -->
+      <div id="podium" class="podium">
+        <div class="podium-slot slot-2" data-pos="2">
+          <div class="podium-racer">
+            <div class="podium-face"></div>
+            <div class="podium-name">—</div>
+          </div>
+          <div class="podium-block">
+            <span class="podium-num">2</span>
+          </div>
+        </div>
+        <div class="podium-slot slot-1" data-pos="1">
+          <div class="podium-racer">
+            <div class="podium-crown">👑</div>
+            <div class="podium-face"></div>
+            <div class="podium-name">—</div>
+          </div>
+          <div class="podium-block">
+            <span class="podium-num">1</span>
+          </div>
+        </div>
+        <div class="podium-slot slot-3" data-pos="3">
+          <div class="podium-racer">
+            <div class="podium-face"></div>
+            <div class="podium-name">—</div>
+          </div>
+          <div class="podium-block">
+            <span class="podium-num">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="champ-prize" class="champ-prize">🎖️ Se gana el premio y el número uno 🎖️</div>
+      <div id="champ-list" class="standings-list champ-standings"></div>
+      <div class="hint">ENTER / ESC para volver al inicio</div>
+    </section>
+
+    <!-- RACE SCREEN -->
+    <section id="screen-race" class="screen">
+      <canvas id="race-canvas"></canvas>
+      <!-- El HUD (uno por jugador) lo genera race.js dentro de #hud-root -->
+      <div id="hud-root"></div>
+      <div id="split-divider"></div>
+      <div id="powerup-announce"></div>
+      <div id="chirrete-pop"><img src="assets/ui/powers/chirrete.png?v=16" alt="" /><span></span></div>
+      <div id="ink-overlay"></div>
+      <div id="flash-overlay"></div>
+      <button type="button" id="pause-btn" class="pause-btn" title="Pausa (P / Esc)" aria-label="Pausa">⏸</button>
+      <div id="pause-menu" class="pause-menu" role="dialog" aria-label="Pausa">
+        <div class="pause-box">
+          <div class="pause-title">PAUSA</div>
+          <div class="pause-diff" id="pause-diff"></div>
+          <button type="button" class="pause-opt" data-act="resume">▶ CONTINUAR</button>
+          <button type="button" class="pause-opt" data-act="restart">↻ REINICIAR CARRERA</button>
+          <button type="button" class="pause-opt" data-act="settings">⚙ CONFIGURACIÓN</button>
+          <button type="button" class="pause-opt" data-act="quit">✖ SALIR AL MENÚ</button>
+          <div class="pause-hint">↑ ↓ elegir · ENTER confirmar · ESC continuar</div>
+        </div>
+      </div>
+      <div id="race-results">
+        <div class="results-head">RESULTADOS</div>
+        <div id="results-place" class="results-place"></div>
+        <div id="results-list" class="results-list"></div>
+        <div class="results-hint">ENTER / ESC para volver</div>
+      </div>
+    </section>
+
+    <button id="music-toggle" title="Música (M)">🔊</button>
+    <button id="settings-btn" title="Configuración (C)" aria-label="Configuración">⚙️</button>
+    <div id="settings-panel" role="dialog" aria-label="Configuración">
+      <div class="settings-box">
+        <div class="settings-title">⚙️ CONFIGURACIÓN</div>
+        <div class="settings-sub">SONIDO</div>
+        <div id="settings-list"></div>
+        <div class="settings-btns">
+          <button type="button" id="settings-reset">↺ RESTABLECER</button>
+          <button type="button" id="settings-close">✔ LISTO</button>
+        </div>
+        <div class="settings-hint">↑ ↓ elegir · ← → bajar / subir · ENTER o ESC para cerrar</div>
+      </div>
+    </div>
+
+    <div id="build-tag" style="position:fixed;left:6px;bottom:4px;z-index:99999;
+      font:700 11px system-ui,sans-serif;color:rgba(255,255,255,0.55);
+      pointer-events:none;letter-spacing:1px;">v74</div>
+
+  </div>
+
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/data.js?v=74"></script>
+  <script src="js/track.js?v=74"></script>
+  <script src="js/race.js?v=74"></script>
+  <script src="js/main.js?v=74"></script>
+  <script src="js/online.js?v=74"></script>
+  <script src="js/vendor/qrcode.js?v=1"></script>
+  <script src="js/remote.js?v=74"></script>
+  <script src="js/touch.js?v=74"></script>
+</body>
+</html>

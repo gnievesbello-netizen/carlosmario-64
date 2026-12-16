@@ -1,0 +1,16 @@
+{
+  "name": "carlos-mario-64",
+  "version": "1.0.0",
+  "description": "Un homenaje casero a Mario Kart 64 con personajes propios. Corre en el navegador; control por teclado, por celular (como mando) o directamente táctil en el celular.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node control-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jorge45/carlos-mario-64.git"
+  }
+}

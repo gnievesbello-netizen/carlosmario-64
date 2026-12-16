@@ -1,0 +1,11 @@
+# Despliegue en Render (https://render.com) — gratis.
+# Render detecta este archivo con "Blueprint" y crea el servicio solo.
+# El control-server.js ya lee el puerto desde process.env.PORT, que Render define.
+services:
+  - type: web
+    name: carlos-mario-64
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node control-server.js
+    autoDeploy: true
