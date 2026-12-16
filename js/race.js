@@ -858,6 +858,56 @@ class Race {
         if (dx * dx + dz * dz < 20) { this._startReten(P); break; }  // radio ~4.5
       }
     }
+    // los bots también caen en el retén (si no lo esquivan)
+    for (const r of this.rivals) {
+      if (r.reten || r.finished || (r.retenCd || 0) > 0 || !r.xz) continue;
+      if (r.didi > 0 || r.ghost > 0 || r.star > 0) continue;
+      for (const g of this.retenes) {
+        const dx = g.x - r.xz.x, dz = g.z - r.xz.z;
+        if (dx * dx + dz * dz < 20) {
+          r.reten = { t: 0, dur: 3.2 };
+          r.speed = 0; r.boost = 0;
+          // si el jugador lo tiene cerca, que vea que lo pararon
+          const near = this.players.some((P) => P.xz && Math.hypot(P.xz.x - r.xz.x, P.xz.z - r.xz.z) < 60);
+          if (near) this._announce(`🚓 ¡RETUVIERON A ${r.character.name}!`, "#5aa0ff");
+          break;
+        }
+      }
+    }
+  }
+
+  // IA: ¿a qué carril de la pista quiere ir el bot? Busca cajas de poder en
+  // cualquier carril (no solo el centro) y esquiva los retenes de la patria.
+  _rivalLane(r) {
+    const L = TRACK_LENGTH;
+    const ahead = (u) => (((u - r.u) % 1) + 1) % 1 * L;      // distancia por pista
+    // 1) esquivar un retén que viene cerca en su carril
+    if (this.retenes) {
+      for (const g of this.retenes) {
+        const d = ahead(g.u);
+        if (d > 4 && d < 70) {
+          if (r._dodgeFor !== g) { r._dodgeFor = g; r._dodges = Math.random() < (r.dodgeSkill ?? 0.65); }
+          if (r._dodges && Math.abs(r.lateral - g.lateral) < 8) {
+            return g.lateral + (g.lateral > 0 ? -9 : g.lateral < 0 ? 9 : (r.phase > Math.PI ? 9 : -9));
+          }
+        }
+      }
+    }
+    // 2) sin poder: ir por una caja de la próxima fila (cada bot elige su carril)
+    if (!r.heldPower && this.items) {
+      let best = null, bestD = 220;
+      for (const it of this.items) {
+        if (!it.active) continue;
+        const d = ahead(it.u);
+        if (d > 3 && d < bestD + 0.5) {
+          // entre cajas de la misma fila, prefiere la de "su" carril favorito
+          const pref = Math.abs(it.lateral - (r.favLane ?? 0));
+          if (!best || d < bestD - 1 || (Math.abs(d - bestD) <= 1 && pref < best.pref)) { best = { it, pref }; bestD = d; }
+        }
+      }
+      if (best) return best.it.lateral;
+    }
+    return null;
   }
 
   // ---------------- Rampas-panel (Mundo 3) ----------------
@@ -4916,6 +4966,16 @@ class Race {
     // referencia de "goma elástica": el humano que va más adelante
     const playerProg = Math.max(...this.players.map((P) => (P.lap - 1) + P.u));
     for (const r of this.rivals) {
+      if (r.favLane == null) { r.favLane = [-10, 0, 10][(Math.random() * 3) | 0]; r.dodgeSkill = 0.45 + Math.random() * 0.45; }
+      // RETÉN DE LA PATRIA: el bot se queda quieto hasta que lo sueltan
+      if (r.reten) {
+        r.reten.t += dt;
+        r.speed = 0;
+        if (r.reten.t >= r.reten.dur) { r.reten = null; r.retenCd = 4.0; }
+        r.progress = r.laps + r.u;
+        continue;
+      }
+      if (r.retenCd > 0) r.retenCd -= dt;
       // velocidad objetivo = más alta que el jugador, pero frenando en curvas
       const f0 = trackFrame(r.u);
       const f1 = trackFrame(r.u + CURVE_PROBE / TRACK_LENGTH);
@@ -4962,7 +5022,8 @@ class Race {
 
       // IA de línea: busca una trazada suave con leve vaivén
       r.wobble += dt * 0.7;
-      const targetLat = Math.sin(r.wobble + r.phase) * 4.5;
+      const lane = r.didi > 0 ? null : this._rivalLane(r);
+      const targetLat = lane != null ? lane : Math.sin(r.wobble + r.phase) * 4.5;
       r.lateral += ((r.didi > 0 ? 0 : targetLat) - r.lateral) * Math.min(1, dt * (r.didi > 0 ? 2.5 : 1.8));
       r.lateral = Math.max(-ROAD_HALF + 2, Math.min(ROAD_HALF - 2, r.lateral));
       // giro visual del rival hacia su trazada
