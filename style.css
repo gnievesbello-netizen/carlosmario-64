@@ -1287,3 +1287,31 @@ body {
   .settings-btns button { padding: 6px 14px; font-size: 13px; }
   .settings-hint { display: none; }
 }
+
+/* ======= CAMPEÓN Y CLASIFICACIÓN: que todo quepa en la pantalla ======= */
+#screen-champion, #screen-standings { justify-content: safe center; padding: 2vh 0 6vh; }
+.champ-layout { display: flex; align-items: center; justify-content: center; gap: 3vw; width: 94vw; }
+.champ-left { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; }
+.champ-left .champ-trophy { font-size: clamp(34px, 5vh, 64px); }
+.champ-left .champ-label { font-size: clamp(16px, 2vw, 30px); }
+.champ-left .champ-name { font-size: clamp(20px, 2.8vw, 42px); margin-top: 4px; }
+.champ-left .podium { margin-top: 1vh; }
+.champ-left .slot-1 .podium-block { height: 14vh; min-height: 70px; }
+.champ-left .slot-2 .podium-block { height: 10vh; min-height: 50px; }
+.champ-left .slot-3 .podium-block { height: 7vh;  min-height: 36px; }
+.champ-left .podium-face { width: 11vh; height: 11vh; min-width: 56px; min-height: 56px; }
+.champ-left .slot-1 .podium-face { width: 15vh; height: 15vh; min-width: 72px; min-height: 72px; }
+.champ-standings { min-width: 0; width: 36vw; max-height: 78vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#standings-list { max-height: 74vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.champ-standings .standings-row, #standings-list .standings-row { font-size: clamp(13px, 1.3vw, 20px); }
+.hint.champ-hint, #standings-hint {
+  position: fixed; bottom: 0; left: 0; right: 0; text-align: center; padding: 8px;
+  background: rgba(0, 0, 0, 0.65); font-size: clamp(12px, 1.1vw, 16px); opacity: 1; z-index: 5;
+}
+@media (max-width: 900px), (orientation: portrait) {
+  .champ-layout { flex-direction: column; gap: 2vh; }
+  .champ-standings { width: 92vw; max-height: none; }
+}
+.champ-left .champ-points { font-size: clamp(14px, 1.4vw, 24px); }
+.champ-left .champ-prize { font-size: clamp(11px, 1.2vw, 18px); }
+#screen-champion, #screen-standings { padding-bottom: 60px; }

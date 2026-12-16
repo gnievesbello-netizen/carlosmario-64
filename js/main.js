@@ -146,7 +146,9 @@ function gridForCurrentRace() {
 
 // Ranking acumulado ordenado (de más a menos puntos)
 function gpRanking() {
-  return CHARACTERS
+  // solo los que corrieron este Gran Premio (no los 22 personajes del juego)
+  const raced = CHARACTERS.filter((c) => (gp.totals && gp.totals[c.id] !== undefined) || isHuman(c.id));
+  return (raced.length >= 3 ? raced : CHARACTERS)
     .map((c) => ({ character: c, points: gp.totals[c.id] || 0 }))
     .sort((a, b) => b.points - a.points);
 }
@@ -769,7 +771,7 @@ function showScreen(name) {
   const rp = document.getElementById("remote-panel");
   if (rp) {
     const btn = rp.querySelector("#remote-collapse");
-    const pick = name === "select" || name === "kartselect";
+    const pick = name === "select" || name === "kartselect" || name === "standings" || name === "champion";
     if (pick && !rp.classList.contains("collapsed")) { rp.classList.add("collapsed"); rp.dataset.auto = "1"; if (btn) btn.textContent = "📱"; }
     if (!pick && rp.dataset.auto) { rp.classList.remove("collapsed"); delete rp.dataset.auto; if (btn) btn.textContent = "—"; }
   }
