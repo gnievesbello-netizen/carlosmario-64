@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Control · Carlos Mario 64</title>
+  <style>
+    /* ==========================================================================
+       CONTROL DIGITAL (autocontenido: sin internet, sin CDNs)
+       ========================================================================== */
+    :root {
+      --accent-dpad: #38bdf8;
+      --accent-a: #10b981;
+      --accent-b: #f43f5e;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+      background: #09090b;
+      color: #f4f4f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .gamepad-deck {
+      width: 100%;
+      max-width: 680px;
+      background: linear-gradient(180deg, #1f1f23 0%, #141417 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 2.25rem;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.1);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      touch-action: none;
+    }
+
+    /* Barra superior */
+    .pad-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .pad-brand { display: flex; align-items: center; gap: 8px; }
+    #status-led {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #52525b; transition: all 0.15s ease;
+    }
+    #status-led.online {
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+    }
+    .pad-brand span {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.2em;
+      text-transform: uppercase; color: #71717a;
+    }
+    .telemetry-pill {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      background: rgba(15,15,18,0.85);
+      border: 1px solid rgba(255,255,255,0.07);
+      padding: 5px 12px; border-radius: 999px;
+      font-size: 12px; color: #a1a1aa;
+      display: flex; align-items: center; gap: 8px;
+    }
+    #conn-text { color: #e4e4e7; font-weight: 600; letter-spacing: 0.04em; }
+
+    /* Zona de controles */
+    .pad-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 0;
+    }
+
+    /* ---- JOYSTICK ANALÓGICO ---- */
+    /* Mismo joystick que al jugar directo en el celular (touch.js): base +
+       perilla que se inclina. Así el control por QR se siente igual que jugar
+       sin QR, en vez de una cruceta digital aparte. */
+    .stick-well {
+      width: 190px; height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #121214 0%, #1c1c20 100%);
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.06);
+      flex-shrink: 0;
+      position: relative;
+      touch-action: none;
+    }
+    .stick-knob {
+      position: absolute; left: 50%; top: 50%;
+      width: 78px; height: 78px; margin: -39px 0 0 -39px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #323238 0%, #242429 100%);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 4px 0 #111113, 0 6px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
+      transition: background 0.1s ease, border-color 0.1s ease;
+      will-change: transform;
+      pointer-events: none;
+    }
+    .stick-well.is-pressed .stick-knob {
+      background: linear-gradient(180deg, #1c3a4a 0%, #16303d 100%);
+      border-color: rgba(56,189,248,0.5);
+      box-shadow: 0 1px 0 #111113, 0 2px 4px rgba(0,0,0,0.6), 0 0 14px rgba(56,189,248,0.35), inset 0 1px 2px rgba(0,0,0,0.4);
+    }
+
+    /* ---- BOTONES A / B ---- */
+    .action-pod {
+      background: rgba(15,15,18,0.65);
+      border: 1px solid rgba(255,255,255,0.05);
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.7);
+      transform: rotate(-22deg);
+      border-radius: 999px;
+      padding: 14px 18px;
+      display: flex; align-items: center; gap: 20px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      width: 76px; height: 76px; border-radius: 50%;
+      background: linear-gradient(180deg, #34343a 0%, #232328 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 6px 0 #101012, 0 10px 16px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.18);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800;
+      transition: transform 0.05s cubic-bezier(0.2,0,0,1), box-shadow 0.05s ease, background 0.1s ease, color 0.1s ease;
+      touch-action: none; cursor: pointer;
+    }
+    .action-btn .label {
+      display: flex; flex-direction: column; align-items: center; line-height: 1;
+      transform: rotate(22deg); pointer-events: none;
+    }
+    .action-btn .sub {
+      font-size: 8px; font-weight: 700; letter-spacing: 0.08em;
+      margin-top: 3px; opacity: 0.75;
+    }
+    .action-btn[data-control="B"] { color: #fda4af; }
+    .action-btn[data-control="A"] { color: #6ee7b7; }
+    .action-btn[data-control="B"].is-pressed {
+      transform: translateY(5px) scale(0.95);
+      background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+      border-color: #fb7185; color: #fff;
+      box-shadow: 0 1px 0 #881337, 0 0 20px rgba(244,63,94,0.55), inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .action-btn[data-control="A"].is-pressed {
+      transform: translateY(5px) scale(0.95);
+      background: linear-gradient(180deg, #059669 0%, #047857 100%);
+      border-color: #34d399; color: #fff;
+      box-shadow: 0 1px 0 #064e3b, 0 0 20px rgba(16,185,129,0.55), inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    /* Aviso de desconexión / toque inicial */
+    #overlay {
+      position: fixed; inset: 0;
+      background: rgba(9,9,11,0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 28px; z-index: 50;
+    }
+    #overlay.hidden { display: none; }
+    #overlay h2 { font-size: 20px; font-weight: 800; }
+    #overlay p { font-size: 14px; color: #a1a1aa; max-width: 300px; line-height: 1.5; }
+    #overlay .spin {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 3px solid #27272a; border-top-color: #34d399;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hint {
+      text-align: center; font-size: 11px; color: #52525b;
+      letter-spacing: 0.03em;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="overlay">
+    <div class="spin"></div>
+    <h2>Conectando con el PC…</h2>
+    <p>Asegúrate de estar en la <b>misma red WiFi</b> que el computador donde corre el juego.</p>
+  </div>
+
+  <section class="gamepad-deck" id="gamepad">
+    <header class="pad-header">
+      <div class="pad-brand">
+        <span id="status-led"></span>
+        <span id="pad-brand-text">CONTROL</span>
+      </div>
+      <div class="telemetry-pill">
+        <span style="color:#52525b">PC:</span>
+        <span id="conn-text">BUSCANDO…</span>
+      </div>
+    </header>
+
+    <div class="pad-main">
+      <!-- JOYSTICK -->
+      <div class="stick-well" id="stick" aria-label="Joystick de dirección">
+        <div class="stick-knob"></div>
+      </div>
+
+      <!-- A / B -->
+      <div class="action-pod">
+        <button type="button" class="action-btn" data-control="B" aria-label="Botón B">
+          <span class="label">B<span class="sub">DERRAPE</span></span>
+        </button>
+        <button type="button" class="action-btn" data-control="A" aria-label="Botón A">
+          <span class="label">A<span class="sub">GAS / OK</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hint">A = acelerar / confirmar · B = derrape-poder / atrás · Joystick = dirección</div>
+  </section>
+
+  <script>
+    // =========================================================================
+    //  Cliente del control: envía pulsaciones al PC por WebSocket.
+    // =========================================================================
+    const WS_URL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+    // Sala a la que pertenece este control (viene en el QR: /control?room=XXXX).
+    // Así este celular solo controla el PC que mostró ESE QR.
+    const ROOM = new URLSearchParams(location.search).get("room") || "default";
+    const led = document.getElementById("status-led");
+    const connText = document.getElementById("conn-text");
+    const overlay = document.getElementById("overlay");
+    const brandText = document.getElementById("pad-brand-text");
+    let mySlot = 1;   // jugador asignado por el servidor (1 o 2)
+
+    let ws = null;
+    let connected = false;   // socket abierto
+    let pcPresent = false;   // hay un juego del otro lado
+    const pressed = new Set(); // botones presionados ahora mismo (para re-enviar al reconectar)
+
+    function setStatus() {
+      const ok = connected && pcPresent;
+      led.classList.toggle("online", ok);
+      if (!connected) { connText.textContent = "BUSCANDO…"; connText.style.color = "#e4e4e7"; }
+      else if (!pcPresent) { connText.textContent = "ABRE EL JUEGO"; connText.style.color = "#fbbf24"; }
+      else { connText.textContent = "CONECTADO"; connText.style.color = "#34d399"; }
+      overlay.classList.toggle("hidden", ok);
+    }
+
+    function connect() {
+      try { ws = new WebSocket(WS_URL + "/ws?room=" + encodeURIComponent(ROOM)); } catch (e) { scheduleReconnect(); return; }
+
+      ws.onopen = () => {
+        connected = true;
+        ws.send(JSON.stringify({ t: "hello", role: "pad", room: ROOM }));
+        // Re-sincroniza cualquier botón que siguiera presionado.
+        pressed.forEach((b) => ws.send(JSON.stringify({ t: "btn", b, p: true })));
+        setStatus();
+      };
+
+      ws.onmessage = (ev) => {
+        let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+        if (msg.t === "presence" && msg.role === "game") {
+          pcPresent = msg.count > 0;
+          setStatus();
+        } else if (msg.t === "slot") {
+          mySlot = msg.slot || 1;
+          brandText.textContent = "JUGADOR " + mySlot;
+          brandText.style.color = mySlot === 2 ? "#f0a" : "#6ee7b7";
+          document.body.classList.toggle("is-p2", mySlot === 2);
+        }
+      };
+
+      ws.onclose = () => { connected = false; pcPresent = false; setStatus(); scheduleReconnect(); };
+      ws.onerror = () => { try { ws.close(); } catch (_) {} };
+    }
+
+    let reconnectTimer = null;
+    function scheduleReconnect() {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 900);
+    }
+
+    function sendBtn(control, isDown) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: "btn", b: control, p: isDown }));
+      }
+    }
+
+    // ---- Entrada multitáctil real con Pointer Events ----
+    const buttons = new Map();
+    document.querySelectorAll("[data-control]").forEach((b) => buttons.set(b.dataset.control, b));
+    const activePointers = new Map(); // pointerId -> control
+    const DIRS = ["UP", "DOWN", "LEFT", "RIGHT"];
+
+    function press(control) {
+      if (pressed.has(control)) return;
+      pressed.add(control);
+      buttons.get(control)?.classList.add("is-pressed");
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
+      sendBtn(control, true);
+    }
+    function release(control) {
+      if (!pressed.has(control)) return;
+      pressed.delete(control);
+      buttons.get(control)?.classList.remove("is-pressed");
+      sendBtn(control, false);
+    }
+
+    buttons.forEach((btn, control) => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        activePointers.set(e.pointerId, control);
+        press(control);
+      });
+      const up = (e) => {
+        const c = activePointers.get(e.pointerId);
+        if (c !== undefined) { activePointers.delete(e.pointerId); release(c); }
+      };
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+    });
+
+    // ---- Joystick analógico (igual que al jugar directo en el celular) ----
+    // Traduce la inclinación del dedo a las mismas direcciones LEFT/RIGHT/UP/DOWN
+    // que antes mandaba la cruceta, reusando press()/release() de arriba. Seguimos
+    // el movimiento y el soltar por WINDOW (no por el propio elemento): así, si el
+    // navegador pierde la captura del puntero por el lag del celular, el dedo
+    // igual se entera de que se levantó y no se queda una tecla pegada.
+    const stickEl = document.getElementById("stick");
+    const stick = setupStick(stickEl);
+
+    function setupStick(el) {
+      let pointerId = null;
+      let cx = 0, cy = 0, radius = 0;
+      const held = { LEFT: false, RIGHT: false, UP: false, DOWN: false };
+      const DEAD = 0.34; // zona muerta central (fracción del radio)
+
+      function apply(dx, dy) {
+        const want = {
+          RIGHT: dx > DEAD, LEFT: dx < -DEAD,
+          UP: dy < -DEAD, DOWN: dy > DEAD,
+        };
+        for (const dir of DIRS) {
+          if (want[dir] && !held[dir]) { held[dir] = true; press(dir); }
+          else if (!want[dir] && held[dir]) { held[dir] = false; release(dir); }
+        }
+      }
+
+      function moveKnob(nx, ny) {
+        const kx = nx * (radius * 0.6);
+        const ky = ny * (radius * 0.6);
+        el.querySelector(".stick-knob").style.transform = `translate(${kx}px, ${ky}px)`;
+      }
+
+      function stop() {
+        if (pointerId !== null) { detachWindow(); pointerId = null; }
+        el.classList.remove("is-pressed");
+        moveKnob(0, 0);
+        for (const dir of DIRS) if (held[dir]) { held[dir] = false; release(dir); }
+      }
+
+      function onMove(e) {
+        if (e.pointerId !== pointerId) return;
+        let dx = (e.clientX - cx) / radius;
+        let dy = (e.clientY - cy) / radius;
+        const mag = Math.hypot(dx, dy);
+        if (mag > 1) { dx /= mag; dy /= mag; }
+        moveKnob(dx, dy);
+        apply(dx, dy);
+        if (e.cancelable) e.preventDefault();
+      }
+      function onUp(e) {
+        if (e.pointerId !== pointerId) return;
+        stop();
+        if (e.cancelable) e.preventDefault();
+      }
+      function attachWindow() {
+        window.addEventListener("pointermove", onMove, { passive: false });
+        window.addEventListener("pointerup", onUp, { passive: false });
+        window.addEventListener("pointercancel", onUp, { passive: false });
+      }
+      function detachWindow() {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      }
+      function onDown(e) {
+        if (pointerId !== null) stop();
+        pointerId = e.pointerId;
+        el.classList.add("is-pressed");
+        const r = el.getBoundingClientRect();
+        cx = r.left + r.width / 2;
+        cy = r.top + r.height / 2;
+        radius = r.width / 2;
+        attachWindow();
+        onMove(e);
+        if (e.cancelable) e.preventDefault();
+      }
+
+      el.addEventListener("pointerdown", onDown);
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
+      return { release: stop, isActive: () => pointerId !== null };
+    }
+
+    // Watchdog: si el stick no tiene ningún dedo activo pero quedó alguna
+    // dirección "pulsada" (un evento se perdió por completo), suéltala.
+    setInterval(() => { if (!stick.isActive()) stick.release(); }, 500);
+
+    // Si la app pierde el foco, suelta todo (evita teclas "pegadas").
+    const releaseAll = () => {
+      Array.from(pressed).forEach(release);
+      activePointers.clear();
+      stick.release();
+    };
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // ----- Bloquear el ZOOM de Safari iOS (ignora user-scalable=no) -----
+    // Pinza con dos dedos:
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    // Gestos de zoom de Safari:
+    ["gesturestart", "gesturechange", "gestureend"].forEach((ev) =>
+      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
+    );
+    // Doble toque para hacer zoom:
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd < 350) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
+    document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+
+    setStatus();
+    connect();
+  </script>
+</body>
+</html>
