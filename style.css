@@ -1409,3 +1409,16 @@ body {
   #screen-kartselect .kart-box .kart-own { font-size: 7px; }
   #screen-select .hint, #screen-kartselect .hint { display: none; }
 }
+
+/* Tinta de la bandeja paisa: una por jugador (pantalla dividida) */
+.hud-view .hud-ink {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 0;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(74,45,22,0.95) 0 18%, transparent 24%),
+    radial-gradient(circle at 70% 55%, rgba(74,45,22,0.95) 0 20%, transparent 26%),
+    radial-gradient(circle at 50% 70%, rgba(64,38,18,0.9) 0 16%, transparent 22%),
+    radial-gradient(circle at 55% 30%, rgba(64,38,18,0.9) 0 14%, transparent 20%),
+    rgba(45,27,13,0.58);
+  transition: opacity 0.25s;
+}
+.hud-view .hud-ink.show { opacity: 1; }

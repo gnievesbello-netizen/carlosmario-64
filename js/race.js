@@ -3689,10 +3689,8 @@ class Race {
         r.slow = Math.max(r.slow || 0, 3.0);
       }
     }
-    if (caster.isPlayer) {
-      this._inkPlayer(caster, 700);
-      if (window.playPowerUse) window.playPowerUse();
-    }
+    // el que la lanza NO se mancha (antes en pantalla dividida tapaba a los dos)
+    if (caster.isPlayer && window.playPowerUse) window.playPowerUse();
   }
 
   // Muestra el chorro de tinta en la pantalla del jugador dado
@@ -3933,6 +3931,7 @@ class Race {
       const view = document.createElement("div");
       view.className = "hud-view p" + (P.index + 1);
       view.innerHTML =
+        '<div class="hud-ink"></div>' +   // tinta de la bandeja paisa SOLO en la pantalla de este jugador
         '<div class="hud-positions"></div>' +
         `<div class="hud-lap">LAP 1/${this.totalLaps}</div>` +
         '<div class="hud-time">0\'00"00</div>' +
@@ -3963,6 +3962,7 @@ class Race {
         positions, posSlots,
         minimap: view.querySelector(".hud-minimap"),
         message: view.querySelector(".race-message"),
+        ink: view.querySelector(".hud-ink"),
         reten: view.querySelector(".hud-reten"),
         item: {
           box: view.querySelector(".hud-item"),
