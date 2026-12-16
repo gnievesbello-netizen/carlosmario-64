@@ -4897,7 +4897,7 @@ class Race {
     } else {
       const grip = Math.min(1, 0.15 + speedPct * 1.4);          // parado casi no gira
       let turn = latInput * TURN_RATE * S.handling * grip;
-      if (drifting) turn = (P.drift.dir * 1.15 + steerInput * 0.9) * TURN_RATE * 0.8 * grip;
+      if (drifting) turn = (P.drift.dir * 0.45 + steerInput * 0.4) * TURN_RATE * grip;   // derrape: gira solo, el volante lo abre o lo cierra
       P.ang += turn * dt;
       // la pista curva: lo que avanzas sin girar te deja apuntando hacia afuera
       P.ang -= (curveAmt / CURVE_PROBE) * P.speed * Math.cos(P.ang) * dt;
@@ -4948,7 +4948,7 @@ class Race {
     P.heading += ((-steerInput * 0.5 * speedPct) - P.heading) * Math.min(1, dt * 8);
 
     // GIRO VISUAL (yaw): el kart se angula al volante, como un carro de verdad
-    const targetYaw = drifting
+    const targetYaw = P.drift   // (el choque contra el muro puede cortar el derrape en este mismo cuadro)
       ? -P.drift.dir * 0.6 - (P.ang || 0) - steerInput * 0.1      // de lado, como en un derrape
       : -(P.ang || 0) - steerInput * 0.12 * speedPct;              // apunta hacia donde va
     P.steerYaw = (P.steerYaw || 0) + (targetYaw - (P.steerYaw || 0)) * Math.min(1, dt * 8);
