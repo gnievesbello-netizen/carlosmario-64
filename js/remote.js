@@ -22,30 +22,31 @@
   }
 
   // ---- Mapeo de botón del control -> código(s) de tecla del juego ----
-  // Depende del slot del celular: J1 (slot 1) usa flechas + Espacio; J2 (slot 2)
-  // usa WASD + F. Así los dos celulares controlan karts distintos en pantalla
+  // Depende del slot del celular (ver abajo: en carrera J1 = WASD, J2 = flechas). Así los dos celulares controlan karts distintos en pantalla
   // dividida, y el juego (que lee teclas) no necesita saber nada del control.
   function mapButton(button, slot) {
     const K = (code, key) => ({ code, key });
     const p2 = slot === 2;
     if (isRacing()) {
+      // En carrera: J1 (mitad izquierda) = WASD + Espacio; J2 (mitad derecha) =
+      // flechas + Shift derecho. Con 1 jugador el juego acepta ambos.
       if (p2) {
+        switch (button) {
+          case "UP":    return [K("ArrowUp", "ArrowUp")];
+          case "DOWN":  return [K("ArrowDown", "ArrowDown")];
+          case "LEFT":  return [K("ArrowLeft", "ArrowLeft")];
+          case "RIGHT": return [K("ArrowRight", "ArrowRight")];
+          case "A":     return [K("ArrowUp", "ArrowUp")];        // acelerar
+          case "B":     return [K("ShiftRight", "Shift")];       // usar poder
+        }
+      } else {
         switch (button) {
           case "UP":    return [K("KeyW", "w")];
           case "DOWN":  return [K("KeyS", "s")];
           case "LEFT":  return [K("KeyA", "a")];
           case "RIGHT": return [K("KeyD", "d")];
           case "A":     return [K("KeyW", "w")];   // acelerar
-          case "B":     return [K("KeyF", "f")];   // usar poder
-        }
-      } else {
-        switch (button) {
-          case "UP":    return [K("ArrowUp", "ArrowUp")];
-          case "DOWN":  return [K("ArrowDown", "ArrowDown")];
-          case "LEFT":  return [K("ArrowLeft", "ArrowLeft")];
-          case "RIGHT": return [K("ArrowRight", "ArrowRight")];
-          case "A":     return [K("ArrowUp", "ArrowUp")];   // acelerar
-          case "B":     return [K("Space", " ")];           // derrape / usar poder
+          case "B":     return [K("Space", " ")];  // derrape / usar poder
         }
       }
     } else {

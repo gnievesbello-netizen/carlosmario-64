@@ -106,15 +106,17 @@ class Race {
         use: ["Space", "ShiftLeft", "ShiftRight"],
       };
     }
+    // Pantalla dividida: J1 (mitad IZQUIERDA) usa WASD, el lado izquierdo del
+    // teclado; J2 (mitad DERECHA) usa las flechas.
     if (index === 0) {
       return {
-        accel: ["ArrowUp"], brake: ["ArrowDown"],
-        left: ["ArrowLeft"], right: ["ArrowRight"], use: ["Space"],
+        accel: ["KeyW"], brake: ["KeyS"],
+        left: ["KeyA"], right: ["KeyD"], use: ["Space", "KeyF", "ShiftLeft"],
       };
     }
     return {
-      accel: ["KeyW"], brake: ["KeyS"],
-      left: ["KeyA"], right: ["KeyD"], use: ["KeyF"],
+      accel: ["ArrowUp"], brake: ["ArrowDown"],
+      left: ["ArrowLeft"], right: ["ArrowRight"], use: ["ShiftRight", "Enter", "NumpadEnter", "Numpad0", "KeyL"],
     };
   }
 
@@ -3813,7 +3815,61 @@ class Race {
     return true;
   }
 
+  // Explosión de la bota al llegar al primero (bola de fuego que crece y se apaga)
+  _spawnBlast(x, y, z) {
+    if (!this.blasts) this.blasts = [];
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff5a00, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 1, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    m.add(core);
+    m.position.set(x, y + 1.5, z);
+    this.scene.add(m);
+    this.blasts.push({ m, core, t: 0 });
+    if (window.playCrash) window.playCrash(); else if (window.playBump) window.playBump();
+  }
+  _updateBlasts(dt) {
+    if (!this.blasts) return;
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      b.t += dt;
+      const k = b.t / 0.9;
+      b.m.scale.setScalar(1 + k * 9);
+      b.m.material.opacity = Math.max(0, 0.9 * (1 - k * k));
+      b.core.material.opacity = Math.max(0, 1 - k * k * 1.3);
+      if (k >= 1) { this.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.blasts.splice(i, 1); }
+    }
+  }
+
+  // la bota atropella a quien encuentre en el camino: voltereta corta, y sigue su viaje
+  _botaRunOver(p, r) {
+    if (!p.runOver) p.runOver = new Set();
+    if (p.runOver.has(r)) return;
+    p.runOver.add(r);
+    if (this._hitRacer(r, r.isPlayer ? 0.8 : 1.0)) {
+      r.air = { t: 0, dur: (2 * 8) / 40, vy: 8, g: 40 };      // saltito / voltereta
+      this._ouch(r, p.owner);
+      if (r.isPlayer) this._setMessage("🥾 ¡LA BOTA TE PASÓ POR ENCIMA!", r);
+    }
+  }
+
+  // al llegar al primero: explosión que también tumba a los que estén pegados a él
+  _botaExplode(p, leader) {
+    const c = leader.xz || p.mesh.position;
+    this._spawnBlast(c.x, (leader.kart && leader.kart.group.position.y) || p.mesh.position.y - 1.4, c.z);
+    for (const q of this.racers) {
+      if (q === leader || q === p.owner || !q.xz) continue;
+      const dx = q.xz.x - c.x, dz = q.xz.z - c.z;
+      if (dx * dx + dz * dz < 10 * 10 && this._hitRacer(q, q.isPlayer ? 1.2 : 1.6)) {
+        q.air = { t: 0, dur: (2 * 10) / 40, vy: 10, g: 40 };
+        this._ouch(q, p.owner);
+        if (q.isPlayer) this._setMessage("💥 ¡TE ALCANZÓ LA EXPLOSIÓN!", q);
+      }
+    }
+  }
+
   _updateProjectiles(dt) {
+    this._updateBlasts(dt);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.life -= dt;
@@ -3852,8 +3908,14 @@ class Race {
       let hit = false;
       for (const r of this.racers) {
         if (r === p.owner || !r.xz) continue;
-        if (p.kind === "bota" && p.target && r !== p.target) continue;   // la bota solo busca al primero
         const dx = r.xz.x - x, dz = r.xz.z - z;
+        if (p.kind === "bota" && p.target && r !== p.target) {
+          // va tan rápido que miramos si PASÓ por encima en este cuadro (no solo si está cerca)
+          const back = ((p.u - (r.u ?? -9)) % 1 + 1) % 1;            // cuánto quedó atrás de la bota
+          const crossed = back <= stepU + 2 / TRACK_LENGTH && Math.abs((r.lateral ?? 99) - p.lateral) < 4;
+          if (crossed || dx * dx + dz * dz < 9) this._botaRunOver(p, r);
+          continue;                                                     // y sigue derecho al primero
+        }
         // la bota/buñuelo no se pasa de largo aunque vaya rapidísimo
         const caught = seeker && r === p.target && gapU <= stepU + 1.5 / TRACK_LENGTH;
         if (caught || dx * dx + dz * dz < 9) {
@@ -3861,18 +3923,25 @@ class Race {
             if (this._freezeRacer(r)) { hit = true; this._ouch(r, p.owner); break; }
             continue;
           }
+          if (p.kind === "bota" && p.runOver && p.runOver.has(r)) {   // ya lo atropelló de camino: solo explota
+            this._botaExplode(p, r); hit = true; break;
+          }
           const big = p.kind === "azul" || p.kind === "bota";
           if (this._hitRacer(r, big ? (r.isPlayer ? 1.6 : 2.2) : (r.isPlayer ? 1.0 : 1.3))) {
             hit = true;
             this._ouch(r, p.owner);
             if (p.kind === "bota") {
               r.air = { t: 0, dur: (2 * 13) / 40, vy: 13, g: 40 };   // ¡la patada lo tumba por los aires!
+              this._botaExplode(p, r);
               if (r.isPlayer) this._setMessage("¡TE TUMBÓ LA BOTA!", r);
               else if (p.owner && p.owner.isPlayer) this._announce("🥾 ¡TUMBASTE AL PRIMERO!", "#d0d0d0");
             }
             break;
           }
-          if (caught) { hit = true; break; }   // era invencible: la bota se deshace
+          if (caught) {                         // era invencible: igual explota (a él no le hace nada)
+            if (p.kind === "bota") this._botaExplode(p, r);
+            hit = true; break;
+          }
         }
       }
 
