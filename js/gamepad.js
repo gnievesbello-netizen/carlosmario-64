@@ -71,7 +71,7 @@
   // Estado por control: qué tecla tiene apretada cada botón lógico
   const held = new Map();   // "padIndex:btn" -> key
   const DEAD = 0.45;
-  const frozen = new Set();   // controles con botones apretados al cambiar de modo
+  const frozenIds = new Set();   // botones apretados al cambiar de modo (se ignoran hasta soltarlos)
 
   function readPad(gp) {
     const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
@@ -134,22 +134,26 @@
   let lastRacing = null;
   let lastActivity = 0;   // (por si se quiere saber si el control está en uso)
   function poll() {
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    try { pollOnce(); } catch (err) { console.warn("[control]", err); }
+    requestAnimationFrame(poll);   // pase lo que pase, sigue leyendo el control
+  }
+  function pollOnce() {
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected !== false) : [];
     const racing = isRacing();
-    // cambian las teclas (p.ej. al pausar con Start): suelta todo y "congela" los
-    // botones que sigan apretados hasta que se suelten, para que el mismo Start
-    // no confirme de una vez la primera opción del menú de pausa.
-    const changed = racing !== lastRacing;
-    if (changed) { release(); lastRacing = racing; }
+    // cambian las teclas (p.ej. al pausar con Start): suelta todo y "congela" SOLO
+    // los botones que sigan apretados, hasta que se suelten, para que el mismo
+    // Start no confirme de una vez la primera opción del menú de pausa.
+    const changed = lastRacing !== null && racing !== lastRacing;
+    if (racing !== lastRacing) { release(); lastRacing = racing; }
     pads.forEach((gp, n) => {
       const player = Math.min(n, 1);
       const s = readPad(gp);
       const L = logicalButtons(s, racing);
-      const anyDown = Object.values(s).some(Boolean);
-      if (changed && anyDown) frozen.add(gp.index);
-      if (frozen.has(gp.index)) { if (!anyDown) frozen.delete(gp.index); return; }
+      if (diag) diag(gp, s);
       for (const btn in L) {
         const id = gp.index + ":" + btn;
+        if (changed && L[btn]) frozenIds.add(id);
+        if (frozenIds.has(id)) { if (!L[btn]) frozenIds.delete(id); continue; }
         const k = L[btn] ? keyFor(btn, player) : null;
         const prev = held.get(id);
         if (prev && (!k || prev.code !== k.code)) { send("keyup", prev); held.delete(id); }
@@ -161,7 +165,26 @@
         }
       }
     });
-    requestAnimationFrame(poll);
+  }
+
+  // DIAGNÓSTICO: abre el juego con  ?control  al final del link para ver en
+  // pantalla qué botones y ejes manda tu control.
+  let diag = null;
+  if (/[?&]control\b/.test(location.search)) {
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:300;background:rgba(0,0,0,.85);color:#0f0;" +
+      "font:12px monospace;padding:8px;border-radius:8px;max-width:60vw;white-space:pre-wrap;pointer-events:none";
+    document.addEventListener("DOMContentLoaded", () => document.body.appendChild(box));
+    if (document.body) document.body.appendChild(box);
+    const lines = {};
+    diag = (gp, s) => {
+      const btns = gp.buttons.map((b, i) => (b.pressed || b.value > 0.5) ? i : null).filter((v) => v !== null);
+      const ax = gp.axes.map((a) => a.toFixed(2)).join(" ");
+      const on = Object.keys(s).filter((k) => s[k]).join(",");
+      lines[gp.index] = "#" + gp.index + " " + gp.id.slice(0, 40) + "\nmapping: " + (gp.mapping || "(genérico)") +
+        "  botones: [" + btns.join(",") + "]\nejes: " + ax + "\njuego lee: " + (on || "-");
+      box.textContent = Object.values(lines).join("\n\n");
+    };
   }
 
   // Aviso en pantalla al conectar / desconectar

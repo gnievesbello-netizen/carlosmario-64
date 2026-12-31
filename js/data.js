@@ -23,7 +23,11 @@ const CHARACTERS = [
   { id: "pastrana",    name: "PASTRANA",     photo: "assets/characters/pastrana.png",    color: "#8b1a2b" },
   { id: "amparo",      name: "AMPARO",       photo: "assets/characters/amparo.png",      color: "#c0392b" },
   { id: "esperanza",   name: "ESPERANZA",    photo: "assets/characters/esperanza.png",   color: "#d4a373" },
+  // menuPhoto: foto de los menús (blanco y negro); photo: la que sale en carrera (a color)
+  { id: "colmenares",  name: "COLMENARES",   photo: "assets/characters/colmenares.png", menuPhoto: "assets/characters/colmenares_menu.png", color: "#2c3e50" },
 ];
+// Foto para los menús de selección (si el personaje no tiene una aparte, usa la normal)
+function menuPhotoOf(c) { return (c && (c.menuPhoto || c.photo)) || ""; }
 
 // Poderes que entrega la caja mágica (Aguardiente Amarillo)
 // NOTA: los ids verde/rojo/azul se conservan por compatibilidad del motor,
@@ -106,6 +110,7 @@ const CHAR_LOOKS = {
   yeisonjimenez: { kart: "avioneta", build: "normal", skin: "#d6a17a", hair: "#151010", hairStyle: "corto", shirt: "#e6dcc6", pants: "#2b2b33", extras: ["sombrero_vaquero", "cadena"] },
   pastrana:    { kart: "jeep",       build: "normal",  skin: "#e6bc98", hair: "#6b5a4a", hairStyle: "corto",  shirt: "#3a3f47", pants: "#3a3f47", extras: ["saco", "corbata"] },
   amparo:      { kart: "carreras",   build: "flaco",   skin: "#f0c8a6", hair: "#a8743c", hairStyle: "largo",  shirt: "#232a3a", pants: "#232a3a" },
+  colmenares:  { kart: "clasica",    build: "flaco",   skin: "#b07a52", hair: "#120c08", hairStyle: "crespo", shirt: "#f2f2f2", pants: "#1c1c24", extras: ["saco", "corbata"] },
   esperanza:   { kart: "taxi",       build: "normal",  skin: "#c99572", hair: "#1a1210", hairStyle: "largo",  shirt: "#c9c2b8", pants: "#2b2b33", extras: ["cadena"] },
   epacolombia: { kart: "chiva",      build: "normal",  skin: "#d9a57c", hair: "#2a1a10", hairStyle: "largo",  shirt: "#fcd116", pants: "#003893", extras: ["gorro_colombia"] },
 };

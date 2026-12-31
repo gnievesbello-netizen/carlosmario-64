@@ -216,7 +216,7 @@
       box.className = "lobby-char";
       box.dataset.char = c.id;
       box.innerHTML =
-        '<img src="' + c.photo + '" alt="' + c.name + '" />' +
+        '<img src="' + menuPhotoOf(c) + '" alt="' + c.name + '" />' +
         '<span>' + c.name + '</span>';
       box.addEventListener("click", () => pickChar(c.id));
       grid.appendChild(box);
@@ -243,7 +243,7 @@
         row.className = "lobby-player" + (p.pid === myPid ? " me" : "");
         row.innerHTML =
           '<span class="lp-slot">P' + p.pid + '</span>' +
-          (ch ? '<img class="lp-face" src="' + ch.photo + '" />'
+          (ch ? '<img class="lp-face" src="' + menuPhotoOf(ch) + '" />'
               : '<span class="lp-face empty">?</span>') +
           '<span class="lp-name">' + (p.pid === myPid ? "TÚ" : (p.name || ("Jugador " + p.pid))) +
             (p.host ? ' 👑' : '') + '</span>' +
