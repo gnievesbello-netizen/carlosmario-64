@@ -167,6 +167,9 @@ const MUSIC_POOL = [
   "sonidos/extra3.mp3",
   "sonidos/extra4.mp3",
   "sonidos/la_vecina_con_antena.mp3",   // Yeison Jiménez
+  "sonidos/olvidala.mp3",               // Binomio de Oro
+  "sonidos/sin_sentimiento.mp3",        // Grupo Niche
+  "sonidos/solo_tu.mp3",                // también entra al sorteo (y sigue fija en la tabla de campeones)
 ];
 let lastMusicSrc = null; // última pista elegida (para no repetirla de seguido)
 // Devuelve una pista al azar del pool, distinta de la anterior si se puede.
@@ -178,7 +181,7 @@ function pickRandomMusic() {
   return src;
 }
 const bgMusic = new Audio(MUSIC_POOL[0]);
-bgMusic.loop = true;
+bgMusic.loop = false;   // al terminar una canción suena OTRA al azar (ver "ended")
 bgMusic.preload = "auto";
 bgMusic.volume = 0.5;
 regAudio(bgMusic, "music");
@@ -202,6 +205,26 @@ function setMusicForWorld(worldIndex, forcedSrc) {
   bgMusic.load();
 }
 
+// Cuando termina una canción (en menús o en carrera) arranca otra al azar
+bgMusic.addEventListener("ended", () => {
+  if (userPausedMusic || state === "champion") return;
+  const vol = +bgMusic.dataset.base || 0.5;
+  bgMusic.src = pickRandomMusic();
+  setBaseVolume(bgMusic, vol);
+  bgMusic.play().then(updateMusicBtn).catch(() => {});
+});
+
+// MÚSICA EN LOS MENÚS (desde la pantalla de inicio): una canción al azar que
+// sigue sonando entre pantallas. Al volver de una carrera se sortea otra.
+let menuMusicOn = false;
+function startMenuMusic(fresh) {
+  if (userPausedMusic || !audioUnlocked) return;
+  if (menuMusicOn && !fresh && !bgMusic.paused) return;
+  menuMusicOn = true;
+  setMusicForWorld(0);
+  bgMusic.play().then(updateMusicBtn).catch(() => { menuMusicOn = false; });
+}
+
 function updateMusicBtn() {
   const off = bgMusic.paused || bgMusic.muted;
   musicBtn.textContent = off ? "🔇" : "🔊";
@@ -212,6 +235,7 @@ function startMusic() {
   ensureSfx();
   if (userPausedMusic) return;         // si el jugador la apagó, respétalo
   musicStarted = true;
+  menuMusicOn = false;
   bgMusic.currentTime = 0;             // arranca desde el inicio al empezar el mundo
   bgMusic.play().then(updateMusicBtn).catch(() => {});
 }
@@ -234,7 +258,12 @@ function stopChampionSong() {
 }
 
 function toggleMusic() {
-  if (bgMusic.paused) { userPausedMusic = false; bgMusic.play().catch(() => {}); }
+  if (bgMusic.paused) {
+    userPausedMusic = false;
+    if (state === "champion") { startChampionSong(); updateMusicBtn(); return; }
+    if (!bgMusic.currentSrc) setMusicForWorld(0);
+    bgMusic.play().catch(() => {});
+  }
   else { userPausedMusic = true; bgMusic.pause(); }
   updateMusicBtn();
 }
@@ -668,12 +697,14 @@ function unlockAllAudio() {
   if (audioUnlocked) return;
   const ctx = ensureSfx();
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
-  [rayoSound, rempalagoSound, retenSound, startSound, bgMusic, championSong, donRamonSound].forEach(primeAudioEl);
+  [rayoSound, rempalagoSound, retenSound, startSound, championSong, donRamonSound].forEach(primeAudioEl);
   // Voces de los personajes (se crean más abajo; ya existen cuando esto corre).
   if (typeof charVoices !== "undefined") Object.values(charVoices).forEach(primeAudioEl);
   // Y decodifica las voces como buffers de WebAudio para que siempre suenen.
   if (typeof loadAllVoices === "function") loadAllVoices();
   audioUnlocked = true;
+  // primera interacción: arranca la música de los menús (desde el inicio)
+  if (state !== "race" && state !== "champion") startMenuMusic(true);
 }
 window.unlockAllAudio = unlockAllAudio;
 
@@ -758,14 +789,21 @@ window.stopCharVoice = stopCharVoice;
 function showScreen(name) {
   Object.values(screens).forEach((s) => s.classList.remove("active"));
   screens[name].classList.add("active");
+  const prevState = state;
   state = name;
   if (name === "title") setTimeout(() => placeTitleEgg(), 0);
   // la pausa solo existe dentro de una carrera fuera de línea (startRace la muestra)
   hidePauseUI();
   // al salir de la selección, corta la voz del personaje
   if (name !== "select") stopCharVoice();
-  // la canción de fondo solo suena en la carrera
-  if (name !== "race") stopMusic();
+  // música: en la carrera la pone startRace(); en los menús suena una al azar;
+  // en la tabla de campeones calla para que suene "Solo Tú"
+  const fromRace = prevState === "race";
+  if (name === "champion") { stopMusic(); menuMusicOn = false; }
+  else if (name !== "race") {
+    if (fromRace) { stopMusic(); menuMusicOn = false; }
+    startMenuMusic();
+  }
   // el motor solo suena en la carrera
   if (name !== "race") stopEngine();
   // el panel del QR del celular tapa las rejillas de personaje/carro: se pliega solo ahí
@@ -817,7 +855,7 @@ CHARACTERS.forEach((c, i) => {
   box.dataset.index = i;
   box.innerHTML = `
     <div class="player-badge">1</div>
-    <img class="char-photo" src="${c.photo}" alt="${c.name}" />
+    <img class="char-photo" src="${menuPhotoOf(c)}" alt="${c.name}" />
     <div class="char-name">${c.name}</div>
   `;
   // Un toque elige; tocar otra vez el mismo personaje lo confirma (sirve en celular y PC).
@@ -882,7 +920,7 @@ function renderCharSelect() {
     }
   });
   const c = CHARACTERS[charIndex];
-  document.getElementById("selected-face").style.backgroundImage = `url(${c.photo})`;
+  document.getElementById("selected-face").style.backgroundImage = `url(${menuPhotoOf(c)})`;
   const tag = numPlayers > 1 ? `J${selectingPlayer + 1}: ` : "";
   document.getElementById("selected-name").textContent = tag + c.name;
   const kk = KARTS.find((k) => k.id === ((CHAR_LOOKS[c.id] && CHAR_LOOKS[c.id].kart) || "clasica"));
@@ -964,7 +1002,7 @@ function startKartSelect() {
     box.addEventListener("click", () => { if (kartIndex === i) confirmKart(); else { kartIndex = i; renderKartSelect(); } });
     grid.appendChild(box);
   });
-  document.getElementById("kart-face").style.backgroundImage = `url(${ch.photo})`;
+  document.getElementById("kart-face").style.backgroundImage = `url(${menuPhotoOf(ch)})`;
   renderSkinBar();
   const title = document.querySelector(".kart-select-title .title-text");
   if (title) title.textContent = numPlayers > 1 ? `J${selectingPlayer + 1}: ELIGE TU CARRO` : "ELIGE TU CARRO";
