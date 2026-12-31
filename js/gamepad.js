@@ -79,7 +79,7 @@
     // Algunos controles genéricos mandan la cruceta como eje 9 ("hat")
     let hatL = false, hatR = false, hatU = false, hatD = false;
     if (gp.mapping !== "standard" && gp.axes.length > 9) {
-      const h = gp.axes[9];
+      const h = gp.axes[9];   // la cruceta de los controles genéricos suele llegar aquí
       if (h > -1.05 && h < 1.05 && Math.abs(h) > 0.01) {
         const dir = Math.round((h + 1) / (2 / 7));   // 0=arriba … 7
         hatU = dir === 0 || dir === 1 || dir === 7;
@@ -87,6 +87,19 @@
         hatD = dir >= 3 && dir <= 5;
         hatL = dir >= 5 && dir <= 7;
       }
+    }
+    if (gp.mapping !== "standard") {
+      // Controles en modo "genérico" (DirectInput / Android: GameSir, 8BitDo,
+      // controles chinos…): los números de botón cambian. Usamos el diseño más
+      // común: 0=A 1=B 3=X 4=Y, 6/7=L1/R1, 8/9=L2/R2, 11=Start (o 9 si tiene pocos).
+      const few = gp.buttons.length <= 12;
+      return {
+        up: ay < -DEAD || hatU || b(12), down: ay > DEAD || hatD || b(13),
+        left: ax < -DEAD || hatL || b(14), right: ax > DEAD || hatR || b(15),
+        a: b(0), b: b(1), x: b(few ? 2 : 3), y: b(few ? 3 : 4),
+        lb: b(few ? 4 : 6), rb: b(few ? 5 : 7), lt: b(few ? 6 : 8), rt: b(few ? 7 : 9),
+        select: b(few ? 8 : 10), start: b(few ? 9 : 11),
+      };
     }
     return {
       up: b(12) || ay < -DEAD || hatU,
@@ -169,7 +182,8 @@
   }
   window.addEventListener("gamepadconnected", (e) => {
     const n = [...navigator.getGamepads()].filter(Boolean).length;
-    toast("🎮 Control " + n + " conectado");
+    toast("🎮 Control " + n + " conectado" + (e.gamepad.mapping === "standard" ? "" : " (modo genérico)"));
+    console.log("[control]", e.gamepad.id, "mapping:", e.gamepad.mapping || "(ninguno)", "botones:", e.gamepad.buttons.length, "ejes:", e.gamepad.axes.length);
   });
   window.addEventListener("gamepaddisconnected", (e) => {
     release(e.gamepad.index + ":");

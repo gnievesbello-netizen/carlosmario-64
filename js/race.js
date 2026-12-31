@@ -3849,7 +3849,7 @@ class Race {
     if (this._hitRacer(r, r.isPlayer ? 0.8 : 1.0)) {
       r.air = { t: 0, dur: (2 * 8) / 40, vy: 8, g: 40 };      // saltito / voltereta
       this._ouch(r, p.owner);
-      if (r.isPlayer) this._setMessage("🥾 ¡LA BOTA TE PASÓ POR ENCIMA!", r);
+      if (r.isPlayer) this._flashMessage("🥾 ¡LA BOTA TE PASÓ POR ENCIMA!", r, 1400);
     }
   }
 
@@ -3863,7 +3863,7 @@ class Race {
       if (dx * dx + dz * dz < 10 * 10 && this._hitRacer(q, q.isPlayer ? 1.2 : 1.6)) {
         q.air = { t: 0, dur: (2 * 10) / 40, vy: 10, g: 40 };
         this._ouch(q, p.owner);
-        if (q.isPlayer) this._setMessage("💥 ¡TE ALCANZÓ LA EXPLOSIÓN!", q);
+        if (q.isPlayer) this._flashMessage("💥 ¡TE ALCANZÓ LA EXPLOSIÓN!", q, 1400);
       }
     }
   }
@@ -3933,7 +3933,7 @@ class Race {
             if (p.kind === "bota") {
               r.air = { t: 0, dur: (2 * 13) / 40, vy: 13, g: 40 };   // ¡la patada lo tumba por los aires!
               this._botaExplode(p, r);
-              if (r.isPlayer) this._setMessage("¡TE TUMBÓ LA BOTA!", r);
+              if (r.isPlayer) this._flashMessage("¡TE TUMBÓ LA BOTA!", r, 1400);
               else if (p.owner && p.owner.isPlayer) this._announce("🥾 ¡TUMBASTE AL PRIMERO!", "#d0d0d0");
             }
             break;
@@ -4044,6 +4044,14 @@ class Race {
   }
 
   // Pone el mensaje central ("¡YA!", "¡META!") en la vista de P (o en todas)
+  // Mensaje que se borra solo después de `ms` (si nadie lo cambió entretanto)
+  _flashMessage(text, P, ms) {
+    this._setMessage(text, P);
+    setTimeout(() => {
+      if (P && P.hud && P.hud.message && P.hud.message.textContent === text) this._setMessage("", P);
+    }, ms || 1200);
+  }
+
   _setMessage(text, P) {
     const list = P ? [P] : this.players;
     for (const q of list) if (q.hud && q.hud.message) q.hud.message.textContent = text;
