@@ -170,6 +170,9 @@ const MUSIC_POOL = [
   "sonidos/olvidala.mp3",               // Binomio de Oro
   "sonidos/sin_sentimiento.mp3",        // Grupo Niche
   "sonidos/solo_tu.mp3",                // también entra al sorteo (y sigue fija en la tabla de campeones)
+  "sonidos/la_plata.mp3",               // Diomedes Díaz
+  "sonidos/amarte_mas_no_pude.mp3",     // Diomedes Díaz
+  "sonidos/abelardo_gonorrea.mp3",
 ];
 let lastMusicSrc = null; // última pista elegida (para no repetirla de seguido)
 // Devuelve una pista al azar del pool, distinta de la anterior si se puede.
@@ -707,6 +710,39 @@ function unlockAllAudio() {
   if (state !== "race" && state !== "champion") startMenuMusic(true);
 }
 window.unlockAllAudio = unlockAllAudio;
+
+// ---------- PÚBLICO: corea bajito "¡Abelardo gonorrea, la gente no copea!" ----------
+// Usa la voz del navegador (sin archivos). Suena bajito, como chiste de fondo,
+// cada vez que pasas cerca de un grupo de público. Respeta el volumen de VOCES.
+let crowdOn = false, crowdNext = 0, crowdVoice = null;
+function pickCrowdVoice() {
+  if (crowdVoice || !window.speechSynthesis) return crowdVoice;
+  const vs = speechSynthesis.getVoices();
+  crowdVoice = vs.find((v) => /es[-_](CO|MX|US|419)/i.test(v.lang)) || vs.find((v) => /^es/i.test(v.lang)) || null;
+  return crowdVoice;
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { crowdVoice = null; pickCrowdVoice(); };
+function crowdNear(on) {
+  if (!window.speechSynthesis) return;
+  const now = performance.now();
+  if (!on) { if (crowdOn) { crowdOn = false; try { speechSynthesis.cancel(); } catch (_) {} } return; }
+  const vol = volOf("voice") * 0.35;
+  if (vol <= 0.01) return;
+  if (now < crowdNext) return;          // espera entre cánticos (aunque se aleje y vuelva)
+  crowdOn = true;
+  crowdNext = now + 6500 + Math.random() * 2500;
+  try {
+    // dos "personas" a la vez, con tonos distintos, para que suene a coro
+    [0.85, 1.25].forEach((pitch, i) => {
+      const u = new SpeechSynthesisUtterance("¡Abelardo gonorrea, la gente no copea!");
+      const v = pickCrowdVoice(); if (v) u.voice = v;
+      u.lang = (v && v.lang) || "es-CO";
+      u.volume = vol * (i ? 0.7 : 1); u.rate = 1.15; u.pitch = pitch;
+      speechSynthesis.speak(u);
+    });
+  } catch (_) {}
+}
+window.crowdNear = crowdNear;
 
 // precalienta el AudioContext (para el golpe) con la primera interacción.
 // Solo los gestos REALES (isTrusted) sirven para desbloquear audio; las teclas

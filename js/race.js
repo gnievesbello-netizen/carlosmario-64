@@ -305,6 +305,9 @@ class Race {
     // Árboles, arbustos y flores
     this._buildTrees();
 
+    // Público a los lados de la pista (corean "¡Abelardo gonorrea, la gente no copea!")
+    this._buildCrowds();
+
     // Montañas de fondo, nubes y flores
     this._buildScenery();
 
@@ -1401,6 +1404,101 @@ class Race {
       if (dx * dx + dz * dz < m2) return true;
     }
     return false;
+  }
+
+  // ---------------- PÚBLICO junto a la pista ----------------
+  // Grupitos de personas (cuerpo + cabeza) que saltan y levantan los brazos.
+  // Cuando pasas cerca, sale el globito con el cántico y (bajito) la voz.
+  _buildCrowds() {
+    const CHANT = "¡ABELARDO GONORREA, LA GENTE NO COPEA!";
+    const groups = Math.round(9 * Math.max(1, TRACK_LENGTH / 1800));
+    const bodyGeo = new THREE.BoxGeometry(0.9, 1.3, 0.6);
+    const headGeo = new THREE.SphereGeometry(0.42, 10, 8);
+    const armGeo = new THREE.BoxGeometry(0.22, 0.9, 0.22);
+    const shirts = [0xfcd116, 0x003893, 0xce1126, 0xffffff, 0xfcd116, 0x1e8449, 0xff7f00].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+    const skins = [0xf1c27d, 0xc68642, 0x8d5524, 0xe0ac69].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+    // globito de texto (mismo para todos)
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
+    const cx = cv.getContext("2d");
+    cx.fillStyle = "#fff"; cx.strokeStyle = "#000"; cx.lineWidth = 6;
+    cx.beginPath(); cx.roundRect ? cx.roundRect(6, 6, 500, 92, 26) : cx.rect(6, 6, 500, 92); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(230, 96); cx.lineTo(256, 124); cx.lineTo(280, 96); cx.fill(); cx.stroke();
+    cx.fillStyle = "#c0392b"; cx.font = "900 30px Arial Black, Arial, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.fillText("¡ABELARDO GONORREA,", 256, 36); cx.fillText("LA GENTE NO COPEA!", 256, 72);
+    const bubbleTex = new THREE.CanvasTexture(cv);
+    this._crowds = [];
+    for (let gi = 0; gi < groups; gi++) {
+      const u = (gi + 0.5) / groups + 0.013;
+      const f = trackFrame(u);
+      const side = gi % 2 === 0 ? 1 : -1;
+      const dist = ROAD_HALF + 6;
+      const cxp = f.pos.x + f.normal.x * dist * side, czp = f.pos.z + f.normal.z * dist * side;
+      if (this._nearTrack(cxp, czp, ROAD_HALF + 3)) continue;
+      const g = new THREE.Group();
+      g.position.set(cxp, f.pos.y, czp);
+      g.rotation.y = Math.atan2(-f.normal.x * side, -f.normal.z * side);   // miran hacia la pista
+      const people = [];
+      const n = 9 + (gi % 4);
+      for (let k = 0; k < n; k++) {
+        const pp = new THREE.Group();
+        const body = new THREE.Mesh(bodyGeo, shirts[(gi * 3 + k) % shirts.length]);
+        body.position.y = 1.0;
+        const head = new THREE.Mesh(headGeo, skins[(gi + k * 2) % skins.length]);
+        head.position.y = 2.05;
+        const armL = new THREE.Mesh(armGeo, skins[(gi + k * 2) % skins.length]);
+        const armR = armL.clone();
+        armL.position.set(-0.58, 1.75, 0); armR.position.set(0.58, 1.75, 0);
+        pp.add(body, head, armL, armR);
+        // filas de 2-3 de fondo, separados a lo largo de la pista
+        pp.position.set(((k % 5) - 2) * 1.4 + (Math.random() - 0.5) * 0.4, 0, -Math.floor(k / 5) * 1.6 + (Math.floor(k / 5) ? 0 : 0));
+        pp.position.y = Math.floor(k / 5) * 0.5;   // los de atrás un poco más altos (en grada)
+        pp.userData = { ph: Math.random() * Math.PI * 2, armL, armR, baseY: pp.position.y };
+        g.add(pp); people.push(pp);
+      }
+      // tarima/grada bajita para que se vean por encima de la valla
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.4, 4), new THREE.MeshLambertMaterial({ color: 0x9aa3ad }));
+      riser.position.set(0, -0.7 + 1.4, -0.9);
+      g.add(riser);
+      for (const pp of people) { pp.position.y += 1.4; pp.userData.baseY += 1.4; }
+      g.scale.setScalar(1.35);
+      const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false, opacity: 0 }));
+      bubble.scale.set(11, 2.75, 1);
+      bubble.position.set(0, 6.4, 0);
+      g.add(bubble);
+      this.scene.add(g);
+      this._crowds.push({ g, people, bubble, x: cxp, z: czp, show: 0 });
+    }
+    this._crowdChant = CHANT;
+    this._addDecorAnim((t, dt) => this._updateCrowds(t, dt));
+  }
+
+  _updateCrowds(t, dt) {
+    if (!this._crowds || !this._crowds.length) return;
+    // jugador de referencia (en pantalla dividida, el más cercano a cada grupo)
+    let nearest = Infinity;
+    for (const c of this._crowds) {
+      let d = Infinity;
+      for (const P of this.players || []) {
+        const pos = P.kart && P.kart.group.position;
+        if (pos) d = Math.min(d, Math.hypot(pos.x - c.x, pos.z - c.z));
+      }
+      nearest = Math.min(nearest, d);
+      const close = d < 70;
+      const hype = close ? 1 : 0.35;
+      // saltan y agitan los brazos (más cuando pasas)
+      for (const pp of c.people) {
+        const u = pp.userData, w = t * (close ? 9 : 4) + u.ph;
+        pp.position.y = u.baseY + Math.max(0, Math.sin(w)) * 0.45 * hype;
+        const a = Math.PI * (close ? 0.85 : 0.15) + Math.sin(w * 1.3) * 0.35 * hype;
+        u.armL.rotation.z = a; u.armR.rotation.z = -a;
+        u.armL.position.y = u.armR.position.y = close ? 2.15 : 1.75;
+      }
+      c.show += ((close ? 1 : 0) - c.show) * Math.min(1, dt * 4);
+      c.bubble.material.opacity = c.show;
+      c.bubble.position.y = 6.4 + Math.sin(t * 3) * 0.15;
+    }
+    // el cántico (bajito) cuando pasas cerca de un grupo
+    if (window.crowdNear) window.crowdNear(nearest < 55 && this.running && !this.paused && !this.finished);
   }
 
   _buildTrees() {
@@ -4125,6 +4223,7 @@ class Race {
 
   stop() {
     this.running = false;
+    if (window.crowdNear) window.crowdNear(false);
     if (window.stopReten) window.stopReten();
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("keyup", this._onKeyUp);
@@ -4139,6 +4238,7 @@ class Race {
   pause() {
     if (this.paused || this.net || !this.running) return false;
     this.paused = true;
+    if (window.crowdNear) window.crowdNear(false);
     this.keys = {};                       // suelta todas las teclas
     for (const P of this.players) P._usePrev = true;  // que no dispare el poder al volver
     return true;
