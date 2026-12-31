@@ -700,7 +700,7 @@ function unlockAllAudio() {
   if (audioUnlocked) return;
   const ctx = ensureSfx();
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
-  [rayoSound, rempalagoSound, retenSound, startSound, championSong, donRamonSound].forEach(primeAudioEl);
+  [rayoSound, rempalagoSound, retenSound, startSound, championSong, donRamonSound, crowdClip].forEach(primeAudioEl);
   // Voces de los personajes (se crean más abajo; ya existen cuando esto corre).
   if (typeof charVoices !== "undefined") Object.values(charVoices).forEach(primeAudioEl);
   // Y decodifica las voces como buffers de WebAudio para que siempre suenen.
@@ -712,35 +712,28 @@ function unlockAllAudio() {
 window.unlockAllAudio = unlockAllAudio;
 
 // ---------- PÚBLICO: corea bajito "¡Abelardo gonorrea, la gente no copea!" ----------
-// Usa la voz del navegador (sin archivos). Suena bajito, como chiste de fondo,
-// cada vez que pasas cerca de un grupo de público. Respeta el volumen de VOCES.
-let crowdOn = false, crowdNext = 0, crowdVoice = null;
-function pickCrowdVoice() {
-  if (crowdVoice || !window.speechSynthesis) return crowdVoice;
-  const vs = speechSynthesis.getVoices();
-  crowdVoice = vs.find((v) => /es[-_](CO|MX|US|419)/i.test(v.lang)) || vs.find((v) => /^es/i.test(v.lang)) || null;
-  return crowdVoice;
-}
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { crowdVoice = null; pickCrowdVoice(); };
+// Pedazo de la canción de Abelardo (1:47 a 1:59) que suena BAJITO, como chiste
+// de fondo, cuando pasas cerca de un grupo de público. Va con el volumen de VOCES.
+const crowdClip = new Audio("sonidos/publico_abelardo.mp3?v=1");
+crowdClip.preload = "auto";
+crowdClip.volume = 0.35;
+regAudio(crowdClip, "voice");
+let crowdNext = 0, crowdFarSince = 0;
 function crowdNear(on) {
-  if (!window.speechSynthesis) return;
   const now = performance.now();
-  if (!on) { if (crowdOn) { crowdOn = false; try { speechSynthesis.cancel(); } catch (_) {} } return; }
-  const vol = volOf("voice") * 0.35;
-  if (vol <= 0.01) return;
-  if (now < crowdNext) return;          // espera entre cánticos (aunque se aleje y vuelva)
-  crowdOn = true;
-  crowdNext = now + 6500 + Math.random() * 2500;
-  try {
-    // dos "personas" a la vez, con tonos distintos, para que suene a coro
-    [0.85, 1.25].forEach((pitch, i) => {
-      const u = new SpeechSynthesisUtterance("¡Abelardo gonorrea, la gente no copea!");
-      const v = pickCrowdVoice(); if (v) u.voice = v;
-      u.lang = (v && v.lang) || "es-CO";
-      u.volume = vol * (i ? 0.7 : 1); u.rate = 1.15; u.pitch = pitch;
-      speechSynthesis.speak(u);
-    });
-  } catch (_) {}
+  if (!on) {
+    if (!crowdClip.paused) {
+      if (!crowdFarSince) crowdFarSince = now;
+      // si te alejas, se apaga a los 1,5 s; si la carrera se detuvo, de una
+      const stopNow = !currentRace || currentRace.paused || !currentRace.running || state !== "race";
+      if (stopNow || now - crowdFarSince > 1500) crowdClip.pause();
+    }
+    return;
+  }
+  crowdFarSince = 0;
+  if (!crowdClip.paused || now < crowdNext) return;
+  crowdNext = now + 14000;                 // no repetir de seguido
+  try { crowdClip.currentTime = 0; crowdClip.play().catch(() => {}); } catch (_) {}
 }
 window.crowdNear = crowdNear;
 
